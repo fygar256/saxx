@@ -1,0 +1,42 @@
+// hla.syn -- HLA 風の書き方（制御構文だけ。HLA そのものではない）
+// HLA と同じく、レジスタどうしの < や > は符号なしとして読む。
+.comment "//"
+
+.op 1 or   "||"
+.op 2 and  "&&"
+.op 3 eq   "="
+.op 3 eq   "=="
+.op 3 ne   "<>"
+.op 3 ne   "!="
+.op 3 ltu  "<"
+.op 3 leu  "<="
+.op 3 gtu  ">"
+.op 3 geu  ">="
+.op 4 not  "!"
+
+.block if
+open  IF( !Cc ) THEN      :: unless c goto next
+many  ELSEIF( !Cc ) THEN  :: goto end ; next: ; unless c goto next
+opt   ELSE                :: goto end ; next:
+close ENDIF;              :: next: ; end:
+.endblock
+
+.block while loop
+open  WHILE( !Cc ) DO     :: cont: ; unless c goto end
+close ENDWHILE;           :: goto cont ; end:
+.endblock
+
+.block repeat loop
+open  REPEAT              :: top:
+close UNTIL( !Cc );       :: cont: ; unless c goto top ; end:
+.endblock
+
+.block forever loop
+open  FOREVER             :: cont:
+close ENDFOR;             :: goto cont ; end:
+.endblock
+
+stmt BREAK;               :: goto loop.end
+stmt CONTINUE;            :: goto loop.cont
+stmt BREAKIF( !Cc );      :: if c goto loop.end
+stmt CONTINUEIF( !Cc );   :: if c goto loop.cont

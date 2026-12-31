@@ -1,0 +1,18 @@
+YACC = bison
+LEX = flex
+CC = gcc
+CFLAGS = -O2 -Wall -Wextra -std=gnu99
+
+saxx: saxx.c decl.tab.c decl.yy.c saxx.h
+	$(CC) $(CFLAGS) -o $@ saxx.c decl.tab.c decl.yy.c
+decl.tab.c decl.tab.h: decl.y saxx.h
+	$(YACC) -d -o decl.tab.c decl.y
+decl.yy.c: decl.l decl.tab.h
+	$(LEX) -o $@ decl.l
+check: saxx
+	tests/run_examples.sh $(AXX)
+	tests/randcond.py $(AXX) x86 1 200
+	tests/randcond.py $(AXX) rv 1 200
+clean:
+	rm -f saxx decl.tab.c decl.tab.h decl.yy.c
+.PHONY: clean check

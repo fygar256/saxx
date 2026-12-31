@@ -1,0 +1,37 @@
+// x86_64.tgt -- 出力は axx の x86_64.axx の記法
+.comment ";"
+.prefix "_S"
+
+label l :: "{{l}}:"
+goto  l :: "jmp {{l}}"
+
+if eq  a,b goto l :: "cmp {{a}}, {{b}}" "je {{l}}"
+if ne  a,b goto l :: "cmp {{a}}, {{b}}" "jne {{l}}"
+if lt  a,b goto l :: "cmp {{a}}, {{b}}" "jl {{l}}"
+if le  a,b goto l :: "cmp {{a}}, {{b}}" "jle {{l}}"
+if gt  a,b goto l :: "cmp {{a}}, {{b}}" "jg {{l}}"
+if ge  a,b goto l :: "cmp {{a}}, {{b}}" "jge {{l}}"
+if ltu a,b goto l :: "cmp {{a}}, {{b}}" "jb {{l}}"
+if leu a,b goto l :: "cmp {{a}}, {{b}}" "jbe {{l}}"
+if gtu a,b goto l :: "cmp {{a}}, {{b}}" "ja {{l}}"
+if geu a,b goto l :: "cmp {{a}}, {{b}}" "jae {{l}}"
+
+// x86 には「数 と レジスタ」の cmp が無いので、レジスタを左にした規則だけが使われるようにする
+if eq  #a,b goto l :: "cmp {{b}}, {{a}}" "je {{l}}"
+if ne  #a,b goto l :: "cmp {{b}}, {{a}}" "jne {{l}}"
+if lt  #a,b goto l :: "cmp {{b}}, {{a}}" "jg {{l}}"
+if le  #a,b goto l :: "cmp {{b}}, {{a}}" "jge {{l}}"
+if gt  #a,b goto l :: "cmp {{b}}, {{a}}" "jl {{l}}"
+if ge  #a,b goto l :: "cmp {{b}}, {{a}}" "jle {{l}}"
+if ltu #a,b goto l :: "cmp {{b}}, {{a}}" "ja {{l}}"
+if leu #a,b goto l :: "cmp {{b}}, {{a}}" "jae {{l}}"
+if gtu #a,b goto l :: "cmp {{b}}, {{a}}" "jb {{l}}"
+if geu #a,b goto l :: "cmp {{b}}, {{a}}" "jbe {{l}}"
+
+set x,y   :: "mov {{x}}, {{y}}"
+add x,x,1 :: "inc {{x}}"
+add x,x,z :: "add {{x}}, {{z}}"
+add x,y,z :: "mov {{x}}, {{y}}" "add {{x}}, {{z}}"
+sub x,x,1 :: "dec {{x}}"
+sub x,x,z :: "sub {{x}}, {{z}}"
+sub x,y,z :: "mov {{x}}, {{y}}" "sub {{x}}, {{z}}"

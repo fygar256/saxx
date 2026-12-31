@@ -1,0 +1,30 @@
+; 1..100 のうち 3 か 5 の倍数で、両方の倍数ではないものを数える。41 個なら終了コード 41
+.export _start
+.section .text
+_start:
+	mov ebx, 0
+	for ecx = 1 to 100		; ecx が 1..100
+	  mov eax, ecx
+	  mov edx, 0
+	  mov esi, 3
+	  div esi
+	  mov edi, edx			; edi = ecx % 3
+	  mov eax, ecx
+	  mov edx, 0
+	  mov esi, 5
+	  div esi				; edx = ecx % 5
+	  if (edi == 0 || edx == 0) && !(edi == 0 && edx == 0)
+	    inc ebx
+	  endif
+	next
+	switch ebx
+	case 40
+	  mov edi, 1
+	case 41
+	  mov edi, ebx
+	default
+	  mov edi, 2
+	endsw
+	mov eax, 60
+	syscall
+.endsection

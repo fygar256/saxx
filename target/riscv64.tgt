@@ -1,0 +1,41 @@
+// riscv64.tgt -- 出力は axx の riscv64full.axx の記法
+// フラグが無く、比較と分岐が 1 命令。gt と le は書かなくても、本体が左右を入れ替えて lt と ge を使う。
+.comment ";"
+.prefix "_S"
+.scratch t6              /* 数との比較に使う作業用レジスタ */
+
+label l :: "{{l}}:"
+goto  l :: "j {{l}}"
+
+if eq  a,b goto l  :: "beq {{a}}, {{b}}, {{l}}"
+if ne  a,b goto l  :: "bne {{a}}, {{b}}, {{l}}"
+if lt  a,b goto l  :: "blt {{a}}, {{b}}, {{l}}"
+if ge  a,b goto l  :: "bge {{a}}, {{b}}, {{l}}"
+if ltu a,b goto l  :: "bltu {{a}}, {{b}}, {{l}}"
+if geu a,b goto l  :: "bgeu {{a}}, {{b}}, {{l}}"
+
+if eq  a,#b goto l :: "li t6, {{b}}" "beq {{a}}, t6, {{l}}"
+if ne  a,#b goto l :: "li t6, {{b}}" "bne {{a}}, t6, {{l}}"
+if lt  a,#b goto l :: "li t6, {{b}}" "blt {{a}}, t6, {{l}}"
+if ge  a,#b goto l :: "li t6, {{b}}" "bge {{a}}, t6, {{l}}"
+if ltu a,#b goto l :: "li t6, {{b}}" "bltu {{a}}, t6, {{l}}"
+if geu a,#b goto l :: "li t6, {{b}}" "bgeu {{a}}, t6, {{l}}"
+if lt  #a,b goto l :: "li t6, {{a}}" "blt t6, {{b}}, {{l}}"
+if ge  #a,b goto l :: "li t6, {{a}}" "bge t6, {{b}}, {{l}}"
+if ltu #a,b goto l :: "li t6, {{a}}" "bltu t6, {{b}}, {{l}}"
+if geu #a,b goto l :: "li t6, {{a}}" "bgeu t6, {{b}}, {{l}}"
+
+// 0 はレジスタ zero で比べる
+if eq  a,0 goto l  :: "beq {{a}}, zero, {{l}}"
+if ne  a,0 goto l  :: "bne {{a}}, zero, {{l}}"
+if lt  a,0 goto l  :: "blt {{a}}, zero, {{l}}"
+if ge  a,0 goto l  :: "bge {{a}}, zero, {{l}}"
+if lt  0,b goto l  :: "blt zero, {{b}}, {{l}}"
+if ge  0,b goto l  :: "bge zero, {{b}}, {{l}}"
+
+set x,y    :: "mv {{x}}, {{y}}"
+set x,#y   :: "li {{x}}, {{y}}"
+add x,y,z  :: "add {{x}}, {{y}}, {{z}}"
+add x,y,#z :: "addi {{x}}, {{y}}, {{z}}"
+sub x,y,z  :: "sub {{x}}, {{y}}, {{z}}"
+sub x,y,#z :: "addi {{x}}, {{y}}, -({{z}})"

@@ -1,0 +1,52 @@
+// struct.syn -- axx の structx64.axx と同じ書き方（IF / WHILE / REPEAT）に FOR と SWITCH を足したもの
+.comment ";"
+
+.op 1 or   "||"
+.op 2 and  "&&"
+.op 3 eq   "=="
+.op 3 ne   "!="
+.op 3 lt   "<"
+.op 3 le   "<="
+.op 3 gt   ">"
+.op 3 ge   ">="
+.op 3 ltu  "u<"
+.op 3 leu  "u<="
+.op 3 gtu  "u>"
+.op 3 geu  "u>="
+.op 4 not  "!"
+.op 9 text "<<"          /* オペランドの中のシフトは比較と読まない */
+.op 9 text ">>"
+
+.block if
+open  IF !Cc              :: unless c goto next
+many  ELSEIF !Cc          :: goto end ; next: ; unless c goto next
+opt   ELSE                :: goto end ; next:
+close ENDIF               :: next: ; end:
+.endblock
+
+.block while loop brk
+open  WHILE !Cc           :: cont: ; unless c goto end
+close ENDW                :: goto cont ; end:
+.endblock
+
+.block repeat loop brk
+open  REPEAT              :: top:
+close UNTIL !Cc           :: cont: ; unless c goto top ; end:
+.endblock
+
+.block for loop brk
+open  FOR !i = !a TO !b   :: i := a ; top: ; unless i <= b goto end
+close NEXT                :: cont: ; i := i + 1 ; goto top ; end:
+.endblock
+
+.block switch brk
+open  SWITCH !x           :: goto next
+many  CASE !v             :: goto end ; next: ; unless x == v goto next
+opt   DEFAULT             :: goto end ; next:
+close ENDSW               :: next: ; end:
+.endblock
+
+stmt BREAK                :: goto brk.end
+stmt CONTINUE             :: goto loop.cont
+stmt BREAK IF !Cc         :: if c goto brk.end
+stmt CONTINUE IF !Cc      :: if c goto loop.cont

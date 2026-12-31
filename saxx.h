@@ -1,0 +1,68 @@
+/* saxx.h -- 構造化アセンブリ → 命令形アセンブリの汎用翻訳器（試作）の共通の型 */
+#ifndef SAXX_H
+#define SAXX_H
+
+/* 比較は CPU にも構文にもよらない 10 種。OP_OR から後ろは条件の組み立て用。 */
+enum { OP_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE, OP_LTU, OP_LEU, OP_GTU, OP_GEU,
+       OP_OR, OP_AND, OP_NOT, OP_TEXT };
+
+typedef struct StrList { char *s; struct StrList *next; } StrList;
+
+/* ---- 構文ファイル ---- */
+typedef struct LabelRef { char *tag; char *name; } LabelRef;        /* tag は NULL か "loop" など */
+
+enum { ACT_LABEL, ACT_GOTO, ACT_IF, ACT_UNLESS, ACT_SET, ACT_ADD, ACT_SUB };
+typedef struct Action {
+    int kind;
+    LabelRef lab;           /* LABEL GOTO IF UNLESS */
+    char *cond;             /* IF UNLESS: 条件の綴り */
+    char *x, *y, *z;        /* SET ADD SUB */
+    struct Action *next;
+} Action;
+
+enum { EL_LIT, EL_SPACE, EL_OPERAND, EL_COND };
+typedef struct { int kind; char ch; char *name; } Elem;
+
+enum { ROLE_OPEN, ROLE_MANY, ROLE_OPT, ROLE_CLOSE, ROLE_STMT };
+typedef struct Clause {
+    int role, index;        /* index: ブロックの中で何番目の行か */
+    char *text;             /* パターンの綴り（診断用） */
+    Elem *el; int nel, ncap, nlit;
+    Action *act;
+    struct Block *blk;      /* stmt なら NULL */
+    int line;
+    struct Clause *next;
+} Clause;
+
+typedef struct Block { char *name; StrList *tags; Clause *clauses; int line; } Block;
+
+/* ---- ターゲットファイル ---- */
+enum { RO_VAR, RO_IMM, RO_NUM };
+typedef struct { int kind; char *name; long long num; } RuleOpnd;
+enum { RU_LABEL, RU_GOTO, RU_IF, RU_SET, RU_ADD, RU_SUB };
+typedef struct Rule {
+    int kind, op, nopnd;
+    RuleOpnd o[3];
+    char *lab;
+    StrList *out;
+    struct Rule *next;
+} Rule;
+
+/* ---- 宣言の読み取り（decl.y）が呼ぶ関数（saxx.c） ---- */
+extern const char *decl_file;
+extern int decl_line, decl_errors;
+int  decl_parse(const char *path);
+void decl_error(int line, const char *fmt, ...);
+void *xalloc(unsigned long n);
+char *xstrdup(const char *s);
+StrList *str_append(StrList *l, char *s);
+
+void add_op(int level, const char *name, char *spell);
+void set_comment(char *s);
+void set_prefix(char *s);
+void set_scratch(StrList *l);
+void begin_block(char *name, StrList *tags);
+void end_block(void);
+void add_clause(int role, char *pattern, Action *act, int line);
+void add_rule(int kind, const char *op, int n, RuleOpnd *o, char *lab, StrList *out);
+#endif

@@ -1,0 +1,43 @@
+// clike.syn -- C 風の書き方
+.comment "//"
+
+.op 1 or   "||"
+.op 2 and  "&&"
+.op 3 eq   "=="
+.op 3 ne   "!="
+.op 3 lt   "<"
+.op 3 le   "<="
+.op 3 gt   ">"
+.op 3 ge   ">="
+.op 3 ltu  "u<"
+.op 3 leu  "u<="
+.op 3 gtu  "u>"
+.op 3 geu  "u>="
+.op 4 not  "!"
+.op 9 text "<<"
+.op 9 text ">>"
+
+.block if
+open  IF (!Cc) {          :: unless c goto next
+many  } ELSE IF (!Cc) {   :: goto end ; next: ; unless c goto next
+opt   } ELSE {            :: goto end ; next:
+close }                   :: next: ; end:
+.endblock
+
+.block while loop brk
+open  WHILE (!Cc) {       :: cont: ; unless c goto end
+close }                   :: goto cont ; end:
+.endblock
+
+.block do loop brk
+open  DO {                :: top:
+close } WHILE (!Cc);      :: cont: ; if c goto top ; end:
+.endblock
+
+.block for loop brk
+open  FOR (!i = !a; !Cc; !j += !s) {  :: i := a ; top: ; unless c goto end
+close }                   :: cont: ; j := j + s ; goto top ; end:
+.endblock
+
+stmt BREAK;               :: goto brk.end
+stmt CONTINUE;            :: goto loop.cont
