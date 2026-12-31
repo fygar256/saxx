@@ -9,7 +9,7 @@ enum { OP_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE, OP_LTU, OP_LEU, OP_GTU, OP_GEU,
 typedef struct StrList { char *s; struct StrList *next; } StrList;
 
 /* ---- 構文ファイル ---- */
-typedef struct LabelRef { char *tag; char *name; } LabelRef;        /* tag は NULL か "loop" など */
+typedef struct LabelRef { char *tag; char *name; } LabelRef;        /* tag は NULL か "loop" など。"$" なら捕捉した綴り */
 
 enum { ACT_LABEL, ACT_GOTO, ACT_IF, ACT_UNLESS, ACT_SET, ACT_ADD, ACT_SUB };
 typedef struct Action {
@@ -37,8 +37,8 @@ typedef struct Clause {
 typedef struct Block { char *name; StrList *tags; Clause *clauses; int line; } Block;
 
 /* ---- ターゲットファイル ---- */
-enum { RO_VAR, RO_IMM, RO_NUM };
-typedef struct { int kind; char *name; long long num; } RuleOpnd;
+enum { RO_VAR, RO_IMM, RO_NUM, RO_TEXT };   /* TEXT: "@c" のような、その綴りだけ */
+typedef struct { int kind; char *name; long long num, lo, hi; } RuleOpnd;   /* lo hi: #b[lo:hi] の範囲（両端を含む） */
 enum { RU_LABEL, RU_GOTO, RU_IF, RU_SET, RU_ADD, RU_SUB };
 typedef struct Rule {
     int kind, op, nopnd;

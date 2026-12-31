@@ -1,4 +1,4 @@
-// struct.syn -- axx の structx64.axx と同じ書き方（IF / WHILE / REPEAT）に FOR と SWITCH を足したもの
+// struct.syn -- axx の structx64.axx と同じ書き方（IF / WHILE / REPEAT）に FOR（TO / DOWNTO）と SWITCH を足したもの
 .comment ";"
 
 .op 1 or   "||"
@@ -34,9 +34,16 @@ open  REPEAT              :: top:
 close UNTIL !Cc           :: cont: ; unless c goto top ; end:
 .endblock
 
+/* 増減の前に上限（下限）と比べるので、型の最大値・最小値も指定できる。
+ * 最後まで回って抜けたとき、i は b のまま（b + 1 にはならない）。 */
 .block for loop brk
-open  FOR !i = !a TO !b   :: i := a ; top: ; unless i <= b goto end
-close NEXT                :: cont: ; i := i + 1 ; goto top ; end:
+open  FOR !i = !a TO !b   :: i := a ; unless i <= b goto end ; top:
+close NEXT                :: cont: ; unless i < b goto end ; i := i + 1 ; goto top ; end:
+.endblock
+
+.block fordown loop brk
+open  FOR !i = !a DOWNTO !b :: i := a ; unless i >= b goto end ; top:
+close NEXT                :: cont: ; unless i > b goto end ; i := i - 1 ; goto top ; end:
 .endblock
 
 .block switch brk

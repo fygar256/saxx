@@ -1,0 +1,71 @@
+// 制御構文: 条件・範囲・符号・フラグ・#{ }#・switch・begin/exit・jt/jf
+program control;
+#include( "stdlib.hhf" );
+const
+    max := 5;
+static
+    i: int32 := -3;
+    u: uns32 := 7;
+    b: boolean := true;
+    tbl: int32[ 4 ] := [ 10, -20, 30, -40 ];
+begin control;
+    for( mov( 0, ecx ); ecx < max; inc( ecx ) ) do
+        continueif( ecx = 2 );
+        stdout.put( (type uns32 ecx), " " );
+    endfor;
+    stdout.newln();
+    if( i < 0 && u > 3 ) then stdout.put( "signed ok" nl ); endif;
+    mov( -1, eax );
+    if( eax < 0 ) then stdout.put( "bad" nl ); else stdout.put( "unsigned ok" nl ); endif;
+    if( (type int32 eax) < 0 ) then stdout.put( "coerced ok" nl ); endif;
+    mov( 'q', al );
+    if( al in 'a'..'z' ) then stdout.put( "lower" nl ); endif;
+    if( al not in 'a'..'z' ) then stdout.put( "bad" nl ); endif;
+    if( al in { '0'..'9', 'q', "xyz" } ) then stdout.put( "in set" nl ); endif;
+    cmp( al, 'q' );
+    if( @e ) then stdout.put( "flag ok" nl ); endif;
+    if( @ne ) then stdout.put( "bad" nl ); endif;
+    if( !b ) then stdout.put( "bad" nl ); elseif( tbl[ 4 ] = -20 ) then stdout.put( "elseif ok" nl ); else stdout.put( "bad" nl ); endif;
+    if( #{ cmp( u, 7 ); jne false; cmp( i, -3 ); je true; jmp false; }# ) then
+        stdout.put( "hybrid ok" nl );
+    else
+        stdout.put( "bad" nl );
+    endif;
+    mov( 0, ebx );
+    while( tbl[ ebx*4 ] <> 30 ) do inc( ebx ); endwhile;
+    stdout.put( "found at ", (type uns32 ebx), nl );
+    mov( 4, ebx ); xor( edx, edx );
+    repeat
+        dec( ebx );
+        continueif( ebx = 1 );
+        add( tbl[ ebx*4 ], edx );
+    until( ebx = 0 );
+    stdout.put( "sum ", (type int32 edx), nl );
+    for( mov( 1, eax ); eax <= 5; add( 1, eax ) ) do
+        switch( eax )
+            case( 1 ) stdout.put( "one " );
+            case( 2, 3 ) stdout.put( "few " );
+            default stdout.put( "many " );
+        endswitch;
+    endfor;
+    stdout.newln();
+    mov( 0, ecx );
+    begin outer;
+        forever
+            forever
+                inc( ecx );
+                exitif( ecx = 10 ) outer;
+                breakif( ecx = 4 );
+            endfor;
+            stdout.put( "inner end" nl );
+        endfor;
+    end outer;
+    stdout.put( "exit ", (type uns32 ecx), nl );
+    jt( ecx = 10 && !( ecx > 20 ) ) skip;
+    stdout.put( "bad" nl );
+skip:
+    jf( (ecx = 10) ) bad;
+    jmp done;
+bad: stdout.put( "bad" nl );
+done:
+end control;

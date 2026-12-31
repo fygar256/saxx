@@ -14,6 +14,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <ctype.h>
 #include <errno.h>
@@ -69,10 +71,28 @@ static int ci_eq(const char *a, const char *b){
     for(; *a && *b; a++, b++) if(tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
     return *a == *b;
 }
-static int parse_int(const char *s, long long *v){    /* 数だけの綴りなら 1 */
-    char *e;
+static int quoted(const char *s, int i){              /* s[i] から文字定数 'x' か '\\x' があれば、その長さ */
+    if(s[i] != '\'') return 0;
+    if(s[i+1] == '\\') return s[i+2] && s[i+3] == '\'' ? 4 : 0;
+    return s[i+1] && s[i+1] != '\'' && s[i+2] == '\'' ? 3 : 0;
+}
+static int parse_int(const char *s, long long *v){    /* 数か文字定数だけの綴りなら 1 */
+    char *e; int q = quoted(s, 0), k, hex;
+    if(q && !s[q]){
+        if(q == 3){ *v = (unsigned char)s[1]; return 1; }
+        switch(s[2]){
+        case 'n': *v = '\n'; return 1;  case 't': *v = '\t'; return 1;
+        case 'r': *v = '\r'; return 1;  case '0': *v = 0; return 1;
+        case '\\': case '\'': case '"': *v = s[2]; return 1;
+        default: return 0;
+        }
+    }
     if(!*s || !(isdigit((unsigned char)*s) || ((*s == '-' || *s == '+') && isdigit((unsigned char)s[1])))) return 0;
-    errno = 0; *v = strtoll(s, &e, strncmp(s + (*s == '-' || *s == '+'), "0x", 2) ? 10 : 16);
+    k = *s == '-' || *s == '+'; hex = s[k] == '0' && (s[k+1] == 'x' || s[k+1] == 'X');
+    errno = 0; *v = strtoll(s, &e, hex ? 16 : 10);
+    if(errno == ERANGE && *s != '-'){                 /* 2^63 以上は 64 ビットの並びとして読む */
+        errno = 0; *v = (long long)strtoull(s, &e, hex ? 16 : 10);
+    }
     return !*e && !errno;
 }
 
@@ -195,12 +215,14 @@ static void put(int is_label, char *text, char *name){
 static int is_used(const char *n){ const StrList *p; for(p = used; p; p = p->next) if(!strcmp(p->s, n)) return 1; return 0; }
 static void mark(char *n){ StrList *l; if(is_used(n)) return; l = xalloc(sizeof *l); l->s = n; l->next = used; used = l; }
 
+static int is_ranged(const RuleOpnd *o){ return o->lo != LLONG_MIN || o->hi != LLONG_MAX; }
 static int operand_fits(const RuleOpnd *o, const char *s){    /* 合わなければ -1、合えば具体さ */
     long long v;
     if(o->kind == RO_VAR) return 0;
+    if(o->kind == RO_TEXT) return ci_eq(o->name, s) ? 5 : -1;
     if(!parse_int(s, &v)) return -1;
-    if(o->kind == RO_IMM) return 2;
-    return v == o->num ? 3 : -1;
+    if(o->kind == RO_IMM) return v < o->lo || v > o->hi ? -1 : is_ranged(o) ? 3 : 2;   /* 範囲付きは、ただの #b より具体的 */
+    return v == o->num ? 4 : -1;
 }
 static int rule_score(const Rule *r, char **v){
     int i, j, t, s = 0;
@@ -208,7 +230,7 @@ static int rule_score(const Rule *r, char **v){
         if((t = operand_fits(&r->o[i], v[i])) < 0) return -1;
         s += t;
         for(j = 0; j < i; j++)                        /* 同じ名前は同じオペランドだけに当たる */
-            if(r->o[i].kind != RO_NUM && r->o[j].kind != RO_NUM && !strcmp(r->o[i].name, r->o[j].name)){
+            if(r->o[i].kind < RO_NUM && r->o[j].kind < RO_NUM && !strcmp(r->o[i].name, r->o[j].name)){
                 if(!ci_eq(v[i], v[j])) return -1;
                 s += 2;
             }
@@ -224,14 +246,19 @@ static const Rule *find_rule(int kind, int op, char **v, int *score){
     }
     return best;
 }
-static char *expand(const Rule *r, const char *t, char **v, const char *lab){
+/* {{.名前}} は、規則を使うたびに新しくなるその場限りのラベル。seq は使った回の番号 */
+static char *expand(const Rule *r, const char *t, char **v, const char *lab, int seq){
     char *o = xstrdup("");
     while(*t){
         const char *b = strstr(t, "{{"), *e = b ? strstr(b, "}}") : NULL;
-        const char *val = NULL; char *nm; int i;
+        const char *val = NULL; char *nm; int i; long long num;
         if(!e){ o = xfmt("%s%s", o, t); break; }
         nm = xsub(b + 2, 0, (int)(e - b - 2));
-        for(i = 0; i < r->nopnd; i++) if(r->o[i].kind != RO_NUM && !strcmp(r->o[i].name, nm)) val = v[i];
+        for(i = 0; i < r->nopnd; i++) if(r->o[i].kind < RO_NUM && !strcmp(r->o[i].name, nm)){
+            val = v[i];                               /* 範囲で選んだ数は、確かめた値そのものを 10 進で書く */
+            if(r->o[i].kind == RO_IMM && is_ranged(&r->o[i]) && parse_int(v[i], &num)) val = xfmt("%lld", num);
+        }
+        if(nm[0] == '.' && nm[1]) val = xfmt("%sr%d_%s", prefix, seq, nm + 1);
         if(r->lab && !strcmp(r->lab, nm)) val = lab;
         if(!val){ src_error(src_line, "ターゲットの規則に '{{%s}}' という名前がありません", nm); val = "?"; }
         o = xfmt("%s%.*s%s", o, (int)(b - t), t, val);
@@ -240,10 +267,11 @@ static char *expand(const Rule *r, const char *t, char **v, const char *lab){
     return o;
 }
 static void apply(const Rule *r, char **v, char *lab){
-    const StrList *p;
+    static int rule_seq; const StrList *p; int seq = ++rule_seq;
     for(p = r->out; p; p = p->next){
-        char *s = expand(r, p->s, v, lab);
-        if(r->kind == RU_LABEL) put(1, s, lab); else put(0, xfmt("%s%s", indent, s), NULL);
+        char *s = expand(r, p->s, v, lab, seq); size_t n = strlen(s);
+        if(r->kind == RU_LABEL) put(1, s, lab);
+        else put(0, n && s[n-1] == ':' ? s : xfmt("%s%s", indent, s), NULL);   /* ラベルの行は字下げしない */
     }
     if(lab && r->kind != RU_LABEL) mark(lab);
 }
@@ -294,7 +322,7 @@ static int match_at(MatchCtx *m, int ei, int si, int ci){
     }
     /* 捕捉: 括弧の釣り合う範囲で、短い方から試す */
     {
-        int d = 0, e, last = ei + 1 == c->nel;
+        int d = 0, e, q, last = ei + 1 == c->nel;
         if(ci >= 32 || j >= m->n) return 0;
         if(j == si && si > 0 && isword(s[si-1]) && isword(s[j])) return 0;
         for(e = j; e < m->n; e++){
@@ -302,6 +330,7 @@ static int match_at(MatchCtx *m, int ei, int si, int ci){
                 m->st[ci] = j; m->en[ci] = e;
                 if(match_at(m, ei + 1, e, ci + 1)) return 1;
             }
+            if((q = quoted(s, e))){ e += q - 1; continue; }   /* ')' や '<' は括弧でも演算子でもない */
             if(strchr("([{", s[e])) d++;
             if(strchr(")]}", s[e]) && --d < 0) return 0;
         }
@@ -356,9 +385,10 @@ static Node *truth(Node *n){                          /* 値だけの条件は�
 /* '(' が条件のまとまりなら ')' の位置、違えば -1。中に演算子の無い括弧は、Z80 の (hl) や
  * 68000 の (a0) のようなメモリのオペランドでありうるので残す。`!(x)` の括弧（has = 1）はまとまり。 */
 static int group_end(CondCtx *p, int has){
-    int d = 0, i;
+    int d = 0, i, q;
     for(i = p->i; p->s[i]; i++){
         const OpDef *o;
+        if((q = quoted(p->s, i))){ i += q - 1; continue; }
         if(p->s[i] == '(') d++;
         else if(p->s[i] == ')' && --d == 0) break;
         else if((o = op_at(p->s, i)) != NULL){ if(o->op != OP_TEXT) has = 1; i += (int)strlen(o->spell) - 1; }
@@ -369,7 +399,7 @@ static int group_end(CondCtx *p, int has){
     return i;
 }
 static Node *parse_primary(CondCtx *p){
-    const OpDef *o; int st, d = 0, has; char *t; Node *n; const Cap *c;
+    const OpDef *o; int st, d = 0, has, q; char *t; Node *n; const Cap *c;
     if(++p->depth > 200){ cond_err(p, "括弧が深すぎます"); return mknode(N_OPER, NULL, NULL); }
     skip(p);
     if((o = op_at(p->s, p->i)) && o->op == OP_NOT){
@@ -386,6 +416,7 @@ static Node *parse_primary(CondCtx *p){
     }
     for(st = p->i; p->s[p->i]; p->i++){
         char ch = p->s[p->i];
+        if((q = quoted(p->s, p->i))){ p->i += q - 1; continue; }
         if(!d && (o = op_at(p->s, p->i))){
             if(o->op == OP_TEXT){ p->i += (int)strlen(o->spell) - 1; continue; }
             if(o->op != OP_NOT) break;
@@ -468,8 +499,13 @@ static char *label_name(Frame *f, const char *name, int place){
     n = g->n; if(place) g->n++;
     return xfmt("%s%d_%s%d", prefix, f->id, name, n);
 }
-static char *resolve(const LabelRef *l){
+static char *resolve(const LabelRef *l, const Cap *env){
     Frame *f = top;
+    if(l->tag && !strcmp(l->tag, "$")){               /* 捕捉した綴りがそのまま飛び先 */
+        const Cap *c = find_cap(env, l->name);
+        if(!c) src_error(src_line, "構文の宣言にある '$%s' は捕捉されていません", l->name);
+        return c ? c->text : NULL;
+    }
     if(l->tag) while(f && !has_tag(f->b, l->tag)) f = f->up;
     if(!f){ src_error(src_line, "ここは '%s' の中ではありません", l->tag ? l->tag : "?"); return NULL; }
     if(!count_places(f->b, l->name)){ src_error(src_line, "ブロック '%s' にラベル '%s' がありません", f->b->name, l->name); return NULL; }
@@ -485,9 +521,9 @@ static void run_actions(const Clause *c, const Cap *env){
     const Action *a; char *l;
     for(a = c->act; a; a = a->next) switch(a->kind){
     case ACT_LABEL: emit_label(label_name(top, a->lab.name, 1)); break;
-    case ACT_GOTO: if((l = resolve(&a->lab))) emit_goto(l); break;
+    case ACT_GOTO: if((l = resolve(&a->lab, env))) emit_goto(l); break;
     case ACT_IF: case ACT_UNLESS:
-        if((l = resolve(&a->lab))) gen(parse_text(a->cond, env), a->kind == ACT_IF, l);
+        if((l = resolve(&a->lab, env))) gen(parse_text(a->cond, env), a->kind == ACT_IF, l);
         break;
     case ACT_SET: emit_op(RU_SET, value(env, a->x), value(env, a->y), NULL); break;
     case ACT_ADD: emit_op(RU_ADD, value(env, a->x), value(env, a->y), value(env, a->z)); break;
@@ -512,8 +548,8 @@ static const Clause *pick(const char *s, int which, Cap **caps){
 static void check_scratch(const Cap *c){
     const StrList *p; const char *q;
     for(; c; c = c->next) for(p = scratch; p; p = p->next)
-        for(q = c->text; (q = strstr(q, p->s)) != NULL; q++)
-            if((q == c->text || !isword(q[-1])) && !isword(q[strlen(p->s)])){
+        for(q = c->text; *q; q++)                     /* レジスタ名の大小は区別しない */
+            if(!strncasecmp(q, p->s, strlen(p->s)) && (q == c->text || !isword(q[-1])) && !isword(q[strlen(p->s)])){
                 src_error(src_line, "'%s' は翻訳器の作業用レジスタなので、構造化構文には書けません", p->s); return; }
 }
 static int statement(const char *s){                  /* 構造化構文として処理したら 1 */

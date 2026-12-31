@@ -1,0 +1,69 @@
+// aarch64.tgt -- 出力は axx の aarch64.axx の記法
+// フラグ方式で固定長命令。即値の幅が限られるので、#b[下限:上限] で命令を選び分ける。
+// ±4095 を超える数との比較・加減算は x16 を経由するので、x レジスタだけで使える（w なら axx が誤りにする）。
+.comment ";"
+.prefix "_S"
+.scratch x16 w16 ip0
+
+label l :: "{{l}}:"
+goto  l :: "b {{l}}"
+
+// レジスタどうし
+if eq  a,b goto l :: "cmp {{a}}, {{b}}" "b.eq {{l}}"
+if ne  a,b goto l :: "cmp {{a}}, {{b}}" "b.ne {{l}}"
+if lt  a,b goto l :: "cmp {{a}}, {{b}}" "b.lt {{l}}"
+if le  a,b goto l :: "cmp {{a}}, {{b}}" "b.le {{l}}"
+if gt  a,b goto l :: "cmp {{a}}, {{b}}" "b.gt {{l}}"
+if ge  a,b goto l :: "cmp {{a}}, {{b}}" "b.ge {{l}}"
+if ltu a,b goto l :: "cmp {{a}}, {{b}}" "b.lo {{l}}"
+if leu a,b goto l :: "cmp {{a}}, {{b}}" "b.ls {{l}}"
+if gtu a,b goto l :: "cmp {{a}}, {{b}}" "b.hi {{l}}"
+if geu a,b goto l :: "cmp {{a}}, {{b}}" "b.hs {{l}}"
+
+// 12 ビットに収まる数
+if eq  a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.eq {{l}}"
+if ne  a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.ne {{l}}"
+if lt  a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.lt {{l}}"
+if le  a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.le {{l}}"
+if gt  a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.gt {{l}}"
+if ge  a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.ge {{l}}"
+if ltu a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.lo {{l}}"
+if leu a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.ls {{l}}"
+if gtu a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.hi {{l}}"
+if geu a,#b[0:4095] goto l :: "cmp {{a}}, #{{b}}" "b.hs {{l}}"
+
+// 負の数は cmn で、符号を変えて比べる
+if eq  a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.eq {{l}}"
+if ne  a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.ne {{l}}"
+if lt  a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.lt {{l}}"
+if le  a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.le {{l}}"
+if gt  a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.gt {{l}}"
+if ge  a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.ge {{l}}"
+if ltu a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.lo {{l}}"
+if leu a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.ls {{l}}"
+if gtu a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.hi {{l}}"
+if geu a,#b[-4095:-1] goto l :: "cmn {{a}}, #(-({{b}}))" "b.hs {{l}}"
+
+// それより大きい数
+if eq  a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.eq {{l}}"
+if ne  a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.ne {{l}}"
+if lt  a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.lt {{l}}"
+if le  a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.le {{l}}"
+if gt  a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.gt {{l}}"
+if ge  a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.ge {{l}}"
+if ltu a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.lo {{l}}"
+if leu a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.ls {{l}}"
+if gtu a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.hi {{l}}"
+if geu a,#b goto l :: "movz x16, #(({{b}})&0xffff)" "movk x16, #((({{b}})>>16)&0xffff), lsl #16" "movk x16, #((({{b}})>>32)&0xffff), lsl #32" "movk x16, #((({{b}})>>48)&0xffff), lsl #48" "cmp {{a}}, x16" "b.hs {{l}}"
+
+set x,y  :: "mov {{x}}, {{y}}"
+set x,#y[-65536:65535] :: "mov {{x}}, #({{y}})"
+set x,#y :: "movz {{x}}, #(({{y}})&0xffff)" "movk {{x}}, #((({{y}})>>16)&0xffff), lsl #16" "movk {{x}}, #((({{y}})>>32)&0xffff), lsl #32" "movk {{x}}, #((({{y}})>>48)&0xffff), lsl #48"
+add x,y,z :: "add {{x}}, {{y}}, {{z}}"
+add x,y,#z[0:4095] :: "add {{x}}, {{y}}, #{{z}}"
+add x,y,#z[-4095:-1] :: "sub {{x}}, {{y}}, #(-({{z}}))"
+add x,y,#z :: "movz x16, #(({{z}})&0xffff)" "movk x16, #((({{z}})>>16)&0xffff), lsl #16" "movk x16, #((({{z}})>>32)&0xffff), lsl #32" "movk x16, #((({{z}})>>48)&0xffff), lsl #48" "add {{x}}, {{y}}, x16"
+sub x,y,z :: "sub {{x}}, {{y}}, {{z}}"
+sub x,y,#z[0:4095] :: "sub {{x}}, {{y}}, #{{z}}"
+sub x,y,#z[-4095:-1] :: "add {{x}}, {{y}}, #(-({{z}}))"
+sub x,y,#z :: "movz x16, #(({{z}})&0xffff)" "movk x16, #((({{z}})>>16)&0xffff), lsl #16" "movk x16, #((({{z}})>>32)&0xffff), lsl #32" "movk x16, #((({{z}})>>48)&0xffff), lsl #48" "sub {{x}}, {{y}}, x16"

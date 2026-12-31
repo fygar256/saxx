@@ -1,0 +1,45 @@
+// riscv64_far.tgt -- riscv64.tgt の、分岐が遠くまで届く版（約 ±4KB → 約 ±1MB）。
+// 条件を反転した短い分岐で j を跳び越す。{{.skip}} は規則を使うたびに新しくなるラベル。
+// 出力は axx の riscv64full.axx の記法
+// フラグが無く、比較と分岐が 1 命令。gt と le は書かなくても、本体が左右を入れ替えて lt と ge を使う。
+.comment ";"
+.prefix "_S"
+.scratch t6 x31          /* 数との比較に使う作業用レジスタ */
+
+label l :: "{{l}}:"
+goto  l :: "j {{l}}"
+
+if eq  a,b goto l  :: "bne {{a}}, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ne  a,b goto l  :: "beq {{a}}, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if lt  a,b goto l  :: "bge {{a}}, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ge  a,b goto l  :: "blt {{a}}, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ltu a,b goto l  :: "bgeu {{a}}, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if geu a,b goto l  :: "bltu {{a}}, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+
+if eq  a,#b goto l :: "li t6, {{b}}" "bne {{a}}, t6, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ne  a,#b goto l :: "li t6, {{b}}" "beq {{a}}, t6, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if lt  a,#b goto l :: "li t6, {{b}}" "bge {{a}}, t6, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ge  a,#b goto l :: "li t6, {{b}}" "blt {{a}}, t6, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ltu a,#b goto l :: "li t6, {{b}}" "bgeu {{a}}, t6, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if geu a,#b goto l :: "li t6, {{b}}" "bltu {{a}}, t6, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if lt  #a,b goto l :: "li t6, {{a}}" "bge t6, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ge  #a,b goto l :: "li t6, {{a}}" "blt t6, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ltu #a,b goto l :: "li t6, {{a}}" "bgeu t6, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if geu #a,b goto l :: "li t6, {{a}}" "bltu t6, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+
+// 0 はレジスタ zero で比べる
+if eq  a,0 goto l  :: "bne {{a}}, zero, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ne  a,0 goto l  :: "beq {{a}}, zero, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if lt  a,0 goto l  :: "bge {{a}}, zero, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ge  a,0 goto l  :: "blt {{a}}, zero, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if lt  0,b goto l  :: "bge zero, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+if ge  0,b goto l  :: "blt zero, {{b}}, {{.skip}}" "j {{l}}" "{{.skip}}:"
+
+set x,y    :: "mv {{x}}, {{y}}"
+set x,#y   :: "li {{x}}, {{y}}"
+add x,y,z  :: "add {{x}}, {{y}}, {{z}}"
+add x,y,#z[-2048:2047] :: "addi {{x}}, {{y}}, {{z}}"
+add x,y,#z :: "li t6, {{z}}" "add {{x}}, {{y}}, t6"
+sub x,y,z  :: "sub {{x}}, {{y}}, {{z}}"
+sub x,y,#z[-2047:2048] :: "addi {{x}}, {{y}}, -({{z}})"
+sub x,y,#z :: "li t6, {{z}}" "sub {{x}}, {{y}}, t6"

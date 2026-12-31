@@ -13,6 +13,11 @@ check: saxx
 	tests/run_examples.sh $(AXX)
 	tests/randcond.py $(AXX) x86 1 200
 	tests/randcond.py $(AXX) rv 1 200
+	tests/randcond.py $(AXX) rvfar 1 200
+	tests/randcond.py $(AXX) a64 1 200
+	hla/tests/run.sh $(AXX)
+	hla/tests/errors.sh
+	AXX=$(AXX) hla/tests/randhla.py 1 200
 clean:
 	rm -f saxx decl.tab.c decl.tab.h decl.yy.c
 .PHONY: clean check

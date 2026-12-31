@@ -1,0 +1,87 @@
+/* 手続き: 値・参照・レジスタ渡し、3 種の呼び出し規約、再帰、局所変数、@noframe、@forward、間接呼び出し */
+program procs;
+#include( "stdlib.hhf" )
+type counter: uns32;
+static
+    x: int32 := 11;
+    y: int32 := 22;
+    n: counter := 5;
+    c: char := 'z';
+    f: dword;
+    msg: string := "a ""quoted"" string" #10;
+procedure later( v: uns32 ); @forward;
+
+procedure swap( var a: int32; var b: int32 ); @nodisplay;
+begin swap;
+    push( eax ); push( ebx ); push( ecx ); push( edx );
+    mov( a, eax ); mov( b, ebx );
+    mov( [eax], ecx ); mov( [ebx], edx );
+    mov( ecx, [ebx] ); mov( edx, [eax] );
+    pop( edx ); pop( ecx ); pop( ebx ); pop( eax );
+end swap;
+
+procedure swap2( var p: int32; var q: int32 );      // 参照の引数をそのまま渡す
+begin swap2;
+    swap( p, q );
+end swap2;
+
+procedure fact( k: uns32 ); @returns( "eax" );
+begin fact;
+    if( k <= 1 ) then
+        mov( 1, eax );
+        exit fact;
+    endif;
+    mov( k, eax ); dec( eax );
+    fact( eax );
+    mul( k, eax );
+end fact;
+
+procedure sub3( a: int32; b: int32; d: int32 ); @cdecl; @returns( "eax" );
+var t: int32; w: byte;
+begin sub3;
+    mov( a, eax ); mov( eax, t );
+    mov( 3, w );
+    mov( b, eax ); sub( eax, t );
+    mov( d, eax ); sub( eax, t );
+    mov( t, eax );
+end sub3;
+
+procedure std2( a: int32; b: int32 ); @stdcall; @returns( "eax" );
+begin std2; mov( [ebp+8], eax ); intmul( 10, eax ); add( [ebp+12], eax ); end std2;
+
+procedure pas2( a: int32; b: int32 ); @pascal; @returns( "eax" );
+begin pas2; mov( [ebp+8], eax ); intmul( 10, eax ); add( [ebp+12], eax ); end pas2;
+
+procedure inreg( v: uns32 in ecx; letter: char in al ); @noframe;
+begin inreg;
+    stdout.put( v, letter, nl );
+    ret();
+end inreg;
+
+procedure later( v: uns32 );
+    procedure inner( z: byte ); begin inner; stdout.put( "inner ", z, nl ); end inner;
+begin later;
+    stdout.put( "later ", v, nl );
+    inner( $a5 );
+end later;
+
+begin procs;
+    mov( esp, esi );
+    swap( x, y );      stdout.put( x, " ", y, nl );
+    swap2( x, y );     stdout.put( x, " ", y, nl );
+    stdout.put( (type uns32 fact( n )), nl );
+    stdout.put( (type int32 sub3( 100, 30, 80 )), nl );
+    stdout.put( (type int32 std2( 1, 2 )), " ", (type int32 pas2( 1, 2 )), nl );
+    inreg( 42, c );
+    later( 7 );
+    mov( &later, f );
+    push( 8 ); call( f );
+    mov( &later, edx );
+    pushd( 9 ); call( edx );
+    pushd( 10 ); call later;
+    mov( mov( add( 5, x ), eax ), ebx );
+    stdout.put( (type int32 ebx), nl );
+    stdout.puts( msg );
+    if( esp = esi ) then stdout.put( "stack ok" nl ); else stdout.put( "stack bad" nl ); endif;
+    os.exitp( 7 );
+end procs;

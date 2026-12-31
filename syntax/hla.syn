@@ -1,5 +1,5 @@
-// hla.syn -- HLA 風の書き方（制御構文だけ。HLA そのものではない）
-// HLA と同じく、レジスタどうしの < や > は符号なしとして読む。
+// hla.syn -- HLA の制御構文。HLA のソース全体は hla/hla2sx.py で先にこの形へ直す
+// HLA と同じく、レジスタどうしの < や > は符号なし。s< などは、前処理器が int 型の比較に使う符号付きの綴り。
 .comment "//"
 
 .op 1 or   "||"
@@ -12,6 +12,10 @@
 .op 3 leu  "<="
 .op 3 gtu  ">"
 .op 3 geu  ">="
+.op 3 lt   "s<"
+.op 3 le   "s<="
+.op 3 gt   "s>"
+.op 3 ge   "s>="
 .op 4 not  "!"
 
 .block if
@@ -28,6 +32,7 @@ close ENDWHILE;           :: goto cont ; end:
 
 .block repeat loop
 open  REPEAT              :: top:
+opt   HLA_TEST;           :: cont:          /* 条件の前の準備の命令を continue の飛び先に含める */
 close UNTIL( !Cc );       :: cont: ; unless c goto top ; end:
 .endblock
 
@@ -36,6 +41,15 @@ open  FOREVER             :: cont:
 close ENDFOR;             :: goto cont ; end:
 .endblock
 
+/* for( 初期化; 条件; 後処理 ) do。初期化・条件・後処理の命令は前処理器が間に置く */
+.block for loop
+open  HLA_FOR;            :: top:
+opt   HLA_POST;           :: cont:
+close ENDFOR;             :: goto top ; end:
+.endblock
+
+stmt JT( !Cc ) !l;        :: if c goto $l
+stmt JF( !Cc ) !l;        :: unless c goto $l
 stmt BREAK;               :: goto loop.end
 stmt CONTINUE;            :: goto loop.cont
 stmt BREAKIF( !Cc );      :: if c goto loop.end

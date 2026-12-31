@@ -1,0 +1,30 @@
+; FOR の境界: 最大値まで 3 回、最小値まで 3 回、10 downto 1 が 10 回、5 to 4 が 0 回。計 16 回
+.export _start
+.section .text
+_start:
+	mov ebx, 0
+	mov r8, 0x7fffffffffffffff
+	mov r9, 0x8000000000000000
+	mov r10, 0x7ffffffffffffffd
+	mov r11, 0x8000000000000002
+	for rax = r10 to r8
+	  inc ebx
+	next
+	for rax = r11 downto r9
+	  inc ebx
+	next
+	for rax = 10 downto 1
+	  inc ebx
+	next
+	for rax = 5 to 4
+	  inc ebx
+	next
+	mov edx, ')'
+	if edx == ')' && edx != '<'	; 文字定数の中の記号は、括弧や演算子と読まない
+	  mov edi, ebx
+	else
+	  mov edi, 1
+	endif
+	mov eax, 60
+	syscall
+.endsection

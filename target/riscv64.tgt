@@ -2,7 +2,7 @@
 // フラグが無く、比較と分岐が 1 命令。gt と le は書かなくても、本体が左右を入れ替えて lt と ge を使う。
 .comment ";"
 .prefix "_S"
-.scratch t6              /* 数との比較に使う作業用レジスタ */
+.scratch t6 x31          /* 数との比較に使う作業用レジスタ */
 
 label l :: "{{l}}:"
 goto  l :: "j {{l}}"
@@ -36,6 +36,8 @@ if ge  0,b goto l  :: "bge zero, {{b}}, {{l}}"
 set x,y    :: "mv {{x}}, {{y}}"
 set x,#y   :: "li {{x}}, {{y}}"
 add x,y,z  :: "add {{x}}, {{y}}, {{z}}"
-add x,y,#z :: "addi {{x}}, {{y}}, {{z}}"
+add x,y,#z[-2048:2047] :: "addi {{x}}, {{y}}, {{z}}"
+add x,y,#z :: "li t6, {{z}}" "add {{x}}, {{y}}, t6"
 sub x,y,z  :: "sub {{x}}, {{y}}, {{z}}"
-sub x,y,#z :: "addi {{x}}, {{y}}, -({{z}})"
+sub x,y,#z[-2047:2048] :: "addi {{x}}, {{y}}, -({{z}})"
+sub x,y,#z :: "li t6, {{z}}" "sub {{x}}, {{y}}, t6"

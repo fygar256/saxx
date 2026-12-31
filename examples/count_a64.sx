@@ -1,0 +1,27 @@
+; count_x86.sx と同じ計算を AArch64 で。構文ファイルは同じ struct.syn
+.global _start
+.section .text
+_start:
+	mov x19, #0
+	for x20 = 1 to 100
+	  mov x9, #3
+	  udiv x10, x20, x9
+	  msub x11, x10, x9, x20	; x11 = x20 % 3
+	  mov x9, #5
+	  udiv x10, x20, x9
+	  msub x12, x10, x9, x20	; x12 = x20 % 5
+	  if (x11 == 0 || x12 == 0) && !(x11 == 0 && x12 == 0)
+	    add x19, x19, #1
+	  endif
+	next
+	switch x19
+	case 40
+	  mov x0, #1
+	case 41
+	  mov x0, x19
+	default
+	  mov x0, #2
+	endsw
+	mov x8, #93
+	svc #0
+.endsection

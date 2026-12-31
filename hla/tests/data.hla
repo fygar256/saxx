@@ -1,0 +1,35 @@
+program data;
+#include( "stdlib.hhf" );
+const
+    k := $1_0 + %101 * 2;              // 16 + 10
+    greeting := "hi" + " there";
+static
+    b: byte := 200;  i8: int8 := -5;  w: word := $BEEF;  i16: int16 := -300;
+    a: uns32[ 2, 3 ] := [ 1, 2, 3, 4, 5, 6 ];
+    z: byte[ 5 ] := 5 dup [ 9 ];
+    s1: byte[ 6 ] := [ 'a', 'b', 'c', 'd', 'e', 'f' ];
+storage
+    s2: byte[ 6 ];
+var
+    loc: dword;  l8: int8;
+begin data;
+    stdout.put( k, " ", greeting, nl );
+    stdout.put( b, " ", i8, " ", w, " ", i16, nl );
+    mov( 5, edi ); mov( 0, eax );
+    while( (type int32 edi) >= 0 ) do add( a[ edi*4 ], eax ); dec( edi ); endwhile;
+    stdout.put( "sum ", (type uns32 eax), nl );
+    mov( -4, esi ); lea( ebx, a ); mov( [ ebx + esi + 8 ], edx );     // 負の添字
+    stdout.put( "neg ", (type uns32 edx), nl );
+    lea( esi, s1 ); lea( edi, s2 ); mov( 6, ecx ); cld(); rep.movsb();
+    for( mov( 0, ecx ); ecx < 6; inc( ecx ) ) do stdout.put( (type char s2[ ecx ]) ); endfor;
+    stdout.newln();
+    movzx( b, eax ); movsx( i8, ebx ); stdout.put( eax, " ", (type int32 ebx), nl );
+    mov( 100, eax ); cdq(); div( 7, edx:eax ); stdout.put( (type uns32 eax), " r ", (type uns32 edx), nl );
+    mov( 1, eax ); shl( 5, eax ); mov( eax, loc ); shr( 1, loc ); stdout.put( loc, nl );
+    mov( $1234, ax ); stdout.put( ah, nl ); xchg( al, ah ); stdout.put( ax, nl );
+    push( 1234 ); mov( 3, (type dword [esp]) ); pop( eax ); stdout.put( eax, nl );
+    mov( -7, l8 ); if( l8 < 0 ) then stdout.put( l8, " ", @size( a ), nl ); endif;
+    stc(); pushfd(); clc(); popfd(); if( @c ) then stdout.put( "cf kept" nl ); endif;
+    mov( 5, eax ); pushad(); mov( 0, eax ); popad(); stdout.put( eax, nl );
+    cmp( eax, 5 ); sete( bl ); stdout.put( (type boolean bl), nl );
+end data;
