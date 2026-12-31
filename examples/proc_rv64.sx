@@ -1,0 +1,90 @@
+; proc_x86.sx と同じ計算を RISC-V で。構文ファイルは同じ struct.syn。終了コード 215
+.global _start
+.section .text
+_start:
+	call fib(10) -> s1
+	call fact(5) -> a0
+	add s1, s1, a0
+	call sum8() -> a0
+	add s1, s1, a0
+	li a0, 36
+	li a1, 84
+	call gcd(a1, a0) -> a0		; 引数の入れ替え
+	add s1, s1, a0
+	mv a0, s1
+	li a7, 93
+	ecall
+
+proc fib(n)
+	local a, b
+	if n < 2
+	  return n
+	endif
+	ld t0, n			; 普通の命令にも変数を書ける
+	addi t0, t0, -1
+	call fib(t0) -> a
+	ld t0, n
+	addi t0, t0, -2
+	call fib(t0) -> b
+	ld t0, a
+	ld t1, b
+	add t0, t0, t1
+	return t0
+endp
+
+proc fact(n)
+	local i, r
+	li t0, 1
+	sd t0, r
+	for i = 1 to n
+	  ld t0, r
+	  ld t1, i
+	  mul t0, t0, t1
+	  sd t0, r
+	next
+	return r
+endp
+
+proc fill(p, n)
+	local i
+	for i = 1 to n
+	  ld t0, i
+	  addi t0, t0, -1
+	  slli t1, t0, 3
+	  ld a2, p
+	  add t1, t1, a2
+	  sd t0, 0(t1)
+	next
+endp
+
+proc sum8()
+	uses s1
+	local buf[8], q
+	call fill(&buf, 8)
+	addr q = buf			; 番地を変数へ
+	li s1, 0
+	for a1 = 1 to 8
+	  ld t0, q
+	  ld t1, 0(t0)
+	  add s1, s1, t1
+	  addi t0, t0, 8
+	  sd t0, q
+	next
+	return s1
+endp
+
+proc gcd(a, b)
+	while a != b
+	  ld t0, a
+	  ld t1, b
+	  if a > b
+	    sub t0, t0, t1
+	    sd t0, a
+	  else
+	    sub t1, t1, t0
+	    sd t1, b
+	  endif
+	endw
+	return a
+endp
+.endsection

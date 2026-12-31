@@ -19,6 +19,12 @@ run x86_64  struct.syn "$A/asmsrc/sample.sx" 163
 run x86_64  struct.syn "$D/examples/forlimit_x86.sx" 16
 run aarch64 struct.syn "$D/examples/count_a64.sx" 41
 run riscv64_far struct.syn "$D/examples/count_rv64.sx" 41
+# 手続きと局所変数
+run x86_64  struct.syn "$D/examples/proc_x86.sx" 215
+run x86_64  clike.syn  "$D/examples/proc_x86.c.sx" 129
+run riscv64 struct.syn "$D/examples/proc_rv64.sx" 215
+run riscv64_far struct.syn "$D/examples/proc_rv64.sx" 215
+run aarch64 struct.syn "$D/examples/proc_a64.sx" 215
 # 本体が 8KB ある FOR（riscv64.tgt の条件分岐では届かない距離）
 { printf '.global _start\n.section .text\n_start:\n\tli s1, 0\n\tfor s0 = 1 to 3\n'
   i=0; while [ $i -lt 2000 ]; do printf '\tadd s2, s2, s3\n'; i=$((i+1)); done

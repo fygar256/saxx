@@ -67,3 +67,55 @@ sub x,y,z :: "sub {{x}}, {{y}}, {{z}}"
 sub x,y,#z[0:4095] :: "sub {{x}}, {{y}}, #{{z}}"
 sub x,y,#z[-4095:-1] :: "add {{x}}, {{y}}, #(-({{z}}))"
 sub x,y,#z :: "movz x16, #(({{z}})&0xffff)" "movk x16, #((({{z}})>>16)&0xffff), lsl #16" "movk x16, #((({{z}})>>32)&0xffff), lsl #32" "movk x16, #((({{z}})>>48)&0xffff), lsl #48" "sub {{x}}, {{y}}, x16"
+
+// ---- 手続きと局所変数（AAPCS64）----
+// .reg は同じレジスタの名前の組。':' の後ろは幅の狭い名前
+.reg x0 : w0
+.reg x1 : w1
+.reg x2 : w2
+.reg x3 : w3
+.reg x4 : w4
+.reg x5 : w5
+.reg x6 : w6
+.reg x7 : w7
+.reg x8 : w8
+.reg x9 : w9
+.reg x10 : w10
+.reg x11 : w11
+.reg x12 : w12
+.reg x13 : w13
+.reg x14 : w14
+.reg x15 : w15
+.reg x16 ip0 : w16
+.reg x17 ip1 : w17
+.reg x18 : w18
+.reg x19 : w19
+.reg x20 : w20
+.reg x21 : w21
+.reg x22 : w22
+.reg x23 : w23
+.reg x24 : w24
+.reg x25 : w25
+.reg x26 : w26
+.reg x27 : w27
+.reg x28 : w28
+.reg x29 fp : w29
+.reg x30 lr : w30
+.reg sp : wsp
+.reg xzr : wzr
+.args x0 x1 x2 x3 x4 x5 x6 x7
+.result x0
+.temp x15 x17            /* 変数を読むための作業用レジスタ */
+.frame up 16             /* x29 = sp。+0 に x29、+8 に x30 を置き、その上に変数が並ぶ（ldr の届く範囲が広い） */
+.align 16
+
+enter #n[0:4079] :: "sub sp, sp, #({{n}}+16)" "stp x29, x30, [sp]" "mov x29, sp"
+enter #n[4080:16777199] :: "sub sp, sp, #(({{n}}+16)>>12), lsl #12" "sub sp, sp, #(({{n}}+16)&4095)" "stp x29, x30, [sp]" "mov x29, sp"
+leave #n[0:4079] :: "mov sp, x29" "ldp x29, x30, [sp]" "add sp, sp, #({{n}}+16)" "ret"
+leave #n[4080:16777199] :: "mov sp, x29" "ldp x29, x30, [sp]" "add sp, sp, #(({{n}}+16)&4095)" "add sp, sp, #(({{n}}+16)>>12), lsl #12" "ret"
+call  l  :: "bl {{l}}"
+var   #o[0:32760] :: "[x29, #{{o}}]"
+load  r,v  :: "ldr {{r}}, {{v}}"
+store r,v  :: "str {{r}}, {{v}}"
+addr  r,#o[0:4095]     :: "add {{r}}, x29, #{{o}}"
+addr  r,#o[4096:16777215] :: "add {{r}}, x29, #({{o}}>>12), lsl #12" "add {{r}}, {{r}}, #({{o}}&4095)"

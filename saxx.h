@@ -11,16 +11,17 @@ typedef struct StrList { char *s; struct StrList *next; } StrList;
 /* ---- 構文ファイル ---- */
 typedef struct LabelRef { char *tag; char *name; } LabelRef;        /* tag は NULL か "loop" など。"$" なら捕捉した綴り */
 
-enum { ACT_LABEL, ACT_GOTO, ACT_IF, ACT_UNLESS, ACT_SET, ACT_ADD, ACT_SUB };
+enum { ACT_LABEL, ACT_GOTO, ACT_IF, ACT_UNLESS, ACT_SET, ACT_ADD, ACT_SUB,
+       ACT_ENTER, ACT_LEAVE, ACT_LOCAL, ACT_SAVE, ACT_CALL, ACT_ADDR };     /* 手続きと局所変数 */
 typedef struct Action {
     int kind;
     LabelRef lab;           /* LABEL GOTO IF UNLESS */
     char *cond;             /* IF UNLESS: 条件の綴り */
-    char *x, *y, *z;        /* SET ADD SUB */
+    char *x, *y, *z;        /* SET ADD SUB。手続きの動作では x y だけ */
     struct Action *next;
 } Action;
 
-enum { EL_LIT, EL_SPACE, EL_OPERAND, EL_COND };
+enum { EL_LIT, EL_SPACE, EL_OPERAND, EL_COND, EL_LIST };  /* LIST: 空でもよい、カンマ区切りの並び */
 typedef struct { int kind; char ch; char *name; } Elem;
 
 enum { ROLE_OPEN, ROLE_MANY, ROLE_OPT, ROLE_CLOSE, ROLE_STMT };
@@ -39,7 +40,8 @@ typedef struct Block { char *name; StrList *tags; Clause *clauses; int line; } B
 /* ---- ターゲットファイル ---- */
 enum { RO_VAR, RO_IMM, RO_NUM, RO_TEXT };   /* TEXT: "@c" のような、その綴りだけ */
 typedef struct { int kind; char *name; long long num, lo, hi; } RuleOpnd;   /* lo hi: #b[lo:hi] の範囲（両端を含む） */
-enum { RU_LABEL, RU_GOTO, RU_IF, RU_SET, RU_ADD, RU_SUB };
+enum { RU_LABEL, RU_GOTO, RU_IF, RU_SET, RU_ADD, RU_SUB,
+       RU_ENTER, RU_LEAVE, RU_CALL, RU_VAR, RU_LOAD, RU_STORE, RU_ADDR };
 typedef struct Rule {
     int kind, op, nopnd;
     RuleOpnd o[3];
@@ -61,6 +63,14 @@ void add_op(int level, const char *name, char *spell);
 void set_comment(char *s);
 void set_prefix(char *s);
 void set_scratch(StrList *l);
+void set_temp(StrList *l);
+void set_args(StrList *l);
+void set_result(char *s);
+void set_frame(const char *dir, const char *base);
+void set_word(const char *s);
+void set_align(const char *s);
+void add_reg(StrList *full, StrList *part);
+Action *named_action(char *name, StrList *args);
 void begin_block(char *name, StrList *tags);
 void end_block(void);
 void add_clause(int role, char *pattern, Action *act, int line);

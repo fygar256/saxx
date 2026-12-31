@@ -99,3 +99,36 @@ sub x,x,1 :: "dec {{x}}"
 sub x,x,z :: "sub {{x}}, {{z}}"
 sub x,y,x :: "neg {{x}}" "add {{x}}, {{y}}"
 sub x,y,z :: "mov {{x}}, {{y}}" "sub {{x}}, {{z}}"
+
+// ---- 手続きと局所変数（System V AMD64 ABI）----
+// .reg は同じレジスタの名前の組。':' の後ろは幅の狭い名前
+.reg rax : eax ax al ah
+.reg rbx : ebx bx bl bh
+.reg rcx : ecx cx cl ch
+.reg rdx : edx dx dl dh
+.reg rsi : esi si sil
+.reg rdi : edi di dil
+.reg rbp : ebp bp bpl
+.reg rsp : esp sp spl
+.reg r8 : r8d r8w r8b
+.reg r9 : r9d r9w r9b
+.reg r10 : r10d r10w r10b
+.reg r11 : r11d r11w r11b
+.reg r12 : r12d r12w r12b
+.reg r13 : r13d r13w r13b
+.reg r14 : r14d r14w r14b
+.reg r15 : r15d r15w r15b
+.args rdi rsi rdx rcx r8 r9
+.result rax
+.temp r10 r11            /* 変数を読むための作業用レジスタ */
+.frame down 0            /* 変数は rbp の下に並ぶ。[rbp-8] から */
+.align 16
+
+enter #n :: "push rbp" "mov rbp, rsp" "sub rsp, {{n}}"
+enter 0  :: "push rbp" "mov rbp, rsp"
+leave #n :: "leave" "ret"
+call  l  :: "call {{l}}"
+var   #o :: "[rbp{{o}}]"
+load  r,v  :: "mov {{r}}, {{v}}"
+store r,v  :: "mov {{v}}, {{r}}"
+addr  r,#o :: "lea {{r}}, [rbp{{o}}]"

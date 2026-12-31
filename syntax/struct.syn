@@ -57,3 +57,18 @@ stmt BREAK                :: goto brk.end
 stmt CONTINUE             :: goto loop.cont
 stmt BREAK IF !Cc         :: if c goto brk.end
 stmt CONTINUE IF !Cc      :: if c goto loop.cont
+
+/* 手続きと局所変数。引数と変数はフレームの中の 1 語で、手続きの中ならどの命令にも名前で書ける。
+ * レジスタの割り当てとフレームの形は、ターゲットの宣言が決める。 */
+.block proc
+open  PROC !f(!Lp)        :: enter f p
+close ENDP                :: end: ; leave
+.endblock
+
+stmt LOCAL !Lv            :: local v           /* LOCAL a, b, buf[8] */
+stmt USES !Lr             :: save r            /* 手続きの終わりで元に戻すレジスタ */
+stmt RETURN               :: goto proc.end
+stmt RETURN !x            :: result := x ; goto proc.end
+stmt CALL !f(!La)         :: call f a          /* 引数は同時に移すので、CALL f(rsi, rdi) も書ける */
+stmt CALL !f(!La) -> !x   :: call f a ; x := result
+stmt ADDR !x = !v         :: addr x v          /* 変数の番地。CALL の引数では &v と書ける */

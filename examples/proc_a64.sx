@@ -1,0 +1,90 @@
+; proc_x86.sx と同じ計算を AArch64 で。構文ファイルは同じ struct.syn。終了コード 215
+.global _start
+.section .text
+_start:
+	call fib(10) -> x19
+	call fact(5) -> x0
+	add x19, x19, x0
+	call sum8() -> x0
+	add x19, x19, x0
+	mov x0, #36
+	mov x1, #84
+	call gcd(x1, x0) -> x0		; 引数の入れ替え
+	add x19, x19, x0
+	mov x0, x19
+	mov x8, #93
+	svc #0
+
+proc fib(n)
+	local a, b
+	if n < 2
+	  return n
+	endif
+	ldr x9, n			; 普通の命令にも変数を書ける
+	sub x9, x9, #1
+	call fib(x9) -> a
+	ldr x9, n
+	sub x9, x9, #2
+	call fib(x9) -> b
+	ldr x9, a
+	ldr x10, b
+	add x9, x9, x10
+	return x9
+endp
+
+proc fact(n)
+	local i, r
+	mov x9, #1
+	str x9, r
+	for i = 1 to n
+	  ldr x9, r
+	  ldr x10, i
+	  mul x9, x9, x10
+	  str x9, r
+	next
+	return r
+endp
+
+proc fill(p, n)
+	local i
+	for i = 1 to n
+	  ldr x9, i
+	  sub x9, x9, #1
+	  lsl x10, x9, #3
+	  ldr x2, p
+	  add x10, x10, x2
+	  str x9, [x10]
+	next
+endp
+
+proc sum8()
+	uses x19
+	local buf[8], q
+	call fill(&buf, 8)
+	addr q = buf			; 番地を変数へ
+	mov x19, #0
+	for x1 = 1 to 8
+	  ldr x9, q
+	  ldr x10, [x9]
+	  add x19, x19, x10
+	  add x9, x9, #8
+	  str x9, q
+	next
+	return x19
+endp
+
+proc gcd(a, b)
+	while a != b
+	  ldr x9, a
+	  ldr x10, b
+	  if a > b
+	    sub x9, x9, x10
+	    str x9, a
+	  else
+	    sub x10, x10, x9
+	    str x10, b
+	  endif
+	endw
+	return a
+endp
+.endsection

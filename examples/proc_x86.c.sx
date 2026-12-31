@@ -1,0 +1,26 @@
+// C 風の構文で手続きと局所変数。1..10 の二乗の和 385 から 256 を引いて 129
+.export _start
+.section .text
+_start:
+	call sumsq(10) -> rdi;
+	sub rdi, 256
+	mov eax, 60
+	syscall
+
+proc square(x) {
+	mov rax, x
+	imul rax, rax
+	return rax;
+}
+
+proc sumsq(n) {
+	local i, s, t;
+	mov qword s, 0
+	for (i = 1; i <= n; i += 1) {
+	  call square(i) -> t;
+	  mov rax, t
+	  add s, rax
+	}
+	return s;
+}
+.endsection

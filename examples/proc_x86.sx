@@ -1,0 +1,81 @@
+; 手続きと局所変数。fib(10) = 55、fact(5) = 120、配列の和 = 28、gcd(84, 36) = 12 -> 55 + 120 + 28 + 12 = 215
+.export _start
+.section .text
+_start:
+	call fib(10) -> rbx
+	call fact(5) -> rax
+	add rbx, rax
+	call sum8() -> rax
+	add rbx, rax
+	mov rdi, 36
+	mov rsi, 84
+	call gcd(rsi, rdi) -> rax	; 引数の入れ替え
+	add rbx, rax
+	mov rdi, rbx
+	mov eax, 60
+	syscall
+
+proc fib(n)				; 再帰。変数は呼び出しごとに別
+	local a, b
+	if n < 2
+	  return n
+	endif
+	mov rax, n			; 普通の命令にも変数を書ける
+	dec rax
+	call fib(rax) -> a
+	mov rax, n
+	sub rax, 2
+	call fib(rax) -> b
+	mov rax, a
+	add rax, b
+	return rax
+endp
+
+proc fact(n)
+	local i, r
+	mov qword r, 1
+	for i = 1 to n
+	  mov rax, r
+	  mov rcx, i
+	  imul rax, rcx
+	  mov r, rax
+	next
+	return r
+endp
+
+proc fill(p, n)				; p[0..n-1] = 0..n-1
+	local i
+	for i = 1 to n
+	  mov rax, p
+	  mov rcx, i
+	  dec rcx
+	  mov [rax+rcx*8], rcx
+	next
+endp
+
+proc sum8()
+	uses rbx			; 終わりで元に戻す
+	local buf[8]
+	call fill(&buf, 8)
+	mov rbx, 0
+	mov rcx, 0
+	while rcx < 8
+	  add rbx, [rbp+rcx*8+buf.ofs]
+	  inc rcx
+	endw
+	return rbx
+endp
+
+proc gcd(a, b)
+	while a != b
+	  if a > b
+	    mov rax, b
+	    sub a, rax
+	  else
+	    mov rax, a
+	    sub b, rax
+	  endif
+	endw
+	return a
+endp
+.endsection

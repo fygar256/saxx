@@ -41,3 +41,54 @@ add x,y,#z :: "li t6, {{z}}" "add {{x}}, {{y}}, t6"
 sub x,y,z  :: "sub {{x}}, {{y}}, {{z}}"
 sub x,y,#z[-2047:2048] :: "addi {{x}}, {{y}}, -({{z}})"
 sub x,y,#z :: "li t6, {{z}}" "sub {{x}}, {{y}}, t6"
+
+// ---- 手続きと局所変数（RISC-V の標準の呼び出し規約、LP64）----
+// .reg は同じレジスタの名前の組
+.reg zero x0
+.reg ra x1
+.reg sp x2
+.reg gp x3
+.reg tp x4
+.reg t0 x5
+.reg t1 x6
+.reg t2 x7
+.reg s0 fp x8
+.reg s1 x9
+.reg a0 x10
+.reg a1 x11
+.reg a2 x12
+.reg a3 x13
+.reg a4 x14
+.reg a5 x15
+.reg a6 x16
+.reg a7 x17
+.reg s2 x18
+.reg s3 x19
+.reg s4 x20
+.reg s5 x21
+.reg s6 x22
+.reg s7 x23
+.reg s8 x24
+.reg s9 x25
+.reg s10 x26
+.reg s11 x27
+.reg t3 x28
+.reg t4 x29
+.reg t5 x30
+.reg t6 x31
+.args a0 a1 a2 a3 a4 a5 a6 a7
+.result a0
+.temp t4 t5              /* 変数を読むための作業用レジスタ */
+.frame down 16           /* s0 は入ったときの sp。-8 に ra、-16 に s0 を置き、その下に変数が並ぶ */
+.align 16
+
+enter #n[1:2048] :: "addi sp, sp, -16" "sd ra, 8(sp)" "sd s0, 0(sp)" "addi s0, sp, 16" "addi sp, sp, -{{n}}"
+enter #n :: "addi sp, sp, -16" "sd ra, 8(sp)" "sd s0, 0(sp)" "addi s0, sp, 16" "li t6, {{n}}" "sub sp, sp, t6"
+enter 0  :: "addi sp, sp, -16" "sd ra, 8(sp)" "sd s0, 0(sp)" "addi s0, sp, 16"
+leave #n :: "addi sp, s0, -16" "ld ra, 8(sp)" "ld s0, 0(sp)" "addi sp, sp, 16" "ret"
+call  l  :: "call {{l}}"
+var   #o[-2048:-1]    :: "{{o}}(s0)"
+load  r,v  :: "ld {{r}}, {{v}}"
+store r,v  :: "sd {{r}}, {{v}}"
+addr  r,#o[-2048:-1]  :: "addi {{r}}, s0, {{o}}"
+addr  r,#o :: "li t6, {{o}}" "add {{r}}, s0, t6"

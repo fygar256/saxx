@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <limits.h>
 #include "saxx.h"
 int yylex(void);
 static void yyerror(const char *s){ decl_error(decl_line, "%s", s); }
@@ -17,7 +16,6 @@ static Action *chain(Action *l, Action *a){
 }
 static RuleOpnd ropnd(int kind, char *s){
     RuleOpnd o; o.kind = kind; o.name = s; o.num = kind == RO_NUM ? strtoll(s, NULL, 0) : 0;
-    o.lo = LLONG_MIN; o.hi = LLONG_MAX;
     return o;
 }
 %}
@@ -67,7 +65,6 @@ action
      ;
 lref : ID                           { $$.tag = NULL; $$.name = $1; }
      | ID '.' ID                    { $$.tag = $1; $$.name = $3; }
-     | '$' ID                       { $$.tag = "$"; $$.name = $2; }
      ;
 opnd : ID | NUM ;
 rule : K_LABEL ID SEP strs          { add_rule(RU_LABEL, NULL, 0, NULL, $2, $4); }
@@ -83,9 +80,6 @@ strs : STR                          { $$ = str_append(NULL, $1); }
      ;
 ro   : ID                           { $$ = ropnd(RO_VAR, $1); }
      | '#' ID                       { $$ = ropnd(RO_IMM, $2); }
-     | '#' ID '[' NUM ':' NUM ']'   { $$ = ropnd(RO_IMM, $2); $$.lo = strtoll($4, NULL, 0); $$.hi = strtoll($6, NULL, 0);
-                                      if($$.lo > $$.hi) decl_error(decl_line, "範囲 [%s:%s] の下限が上限より大きいです", $4, $6); }
      | NUM                          { $$ = ropnd(RO_NUM, $1); }
-     | STR                          { $$ = ropnd(RO_TEXT, $1); }
      ;
 %%
