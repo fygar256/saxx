@@ -25,6 +25,11 @@ run x86_64  clike.syn  "$D/examples/proc_x86.c.sx" 129
 run riscv64 struct.syn "$D/examples/proc_rv64.sx" 215
 run riscv64_far struct.syn "$D/examples/proc_rv64.sx" 215
 run aarch64 struct.syn "$D/examples/proc_a64.sx" 215
+# スタックで渡す引数
+run x86_64  struct.syn "$D/examples/stackargs_x86.sx" 138
+run riscv64 struct.syn "$D/examples/stackargs_rv64.sx" 138
+run riscv64_far struct.syn "$D/examples/stackargs_rv64.sx" 138
+run aarch64 struct.syn "$D/examples/stackargs_a64.sx" 138
 # 型
 run x86_64  struct.syn "$D/examples/types_x86.sx" 107
 run x86_64  clike.syn  "$D/examples/types_x86.c.sx" 128

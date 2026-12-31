@@ -41,6 +41,7 @@ WS   [ \t\r]
 <INITIAL>".scratch"           { BEGIN(ARG); return K_SCRATCH; }
 <INITIAL>".temp"              { BEGIN(ARG); return K_TEMP; }
 <INITIAL>".args"              { BEGIN(ARG); return K_ARGS; }
+<INITIAL>".stackargs"         { BEGIN(ARG); return K_STACKARGS; }
 <INITIAL>".result"            { BEGIN(ARG); return K_RESULT; }
 <INITIAL>".frame"             { BEGIN(ARG); return K_FRAME; }
 <INITIAL>".word"              { BEGIN(ARG); return K_WORD; }
@@ -60,6 +61,10 @@ WS   [ \t\r]
 <INITIAL>"call"               { BEGIN(ARG); return K_CALL; }
 <INITIAL>"enter"              { yylval.num = RU_ENTER; BEGIN(ARG); return K_ONE; }
 <INITIAL>"leave"              { yylval.num = RU_LEAVE; BEGIN(ARG); return K_ONE; }
+<INITIAL>"args"               { yylval.num = RU_ARGS;  BEGIN(ARG); return K_ONE; }
+<INITIAL>"unargs"             { yylval.num = RU_UNARGS; BEGIN(ARG); return K_ONE; }
+<INITIAL>"arg"                { yylval.num = RU_ARG;   BEGIN(ARG); return K_SET; }
+<INITIAL>"ref"                { yylval.num = RU_REF;   BEGIN(ARG); return K_ONE; }
 <INITIAL>"var"                { yylval.num = RU_VAR;   BEGIN(ARG); return K_ONE; }
 <INITIAL>"load"               { yylval.num = RU_LOAD;  BEGIN(ARG); return K_SET; }
 <INITIAL>"store"              { yylval.num = RU_STORE; BEGIN(ARG); return K_SET; }

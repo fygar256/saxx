@@ -20,6 +20,10 @@ check: saxx
 	tests/randproc.py $(AXX) rv 1 200
 	tests/randproc.py $(AXX) rvfar 1 200
 	tests/randproc.py $(AXX) a64 1 200
+	tests/abi.py $(AXX) x86
+	tests/abi.py $(AXX) rv
+	tests/abi.py $(AXX) rvfar
+	tests/abi.py $(AXX) a64
 	tests/randtype.py $(AXX) x86 1 200
 	tests/randtype.py $(AXX) rv 1 200
 	tests/randtype.py $(AXX) rvfar 1 200

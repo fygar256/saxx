@@ -119,6 +119,7 @@ sub x,y,z :: "mov {{x}}, {{y}}" "sub {{x}}, {{z}}"
 .reg r14 : r14d r14w r14b
 .reg r15 : r15d r15w r15b
 .args rdi rsi rdx rcx r8 r9
+.stackargs 16 8 rsp      /* 7 個目からの引数。呼ばれた側では [rbp+16] から 8 バイトおき */
 .result rax
 .temp r10 r11            /* 変数を読むための作業用レジスタ */
 .frame down 0            /* 変数は rbp の下に並ぶ。[rbp-8] から */
@@ -129,9 +130,14 @@ enter 0  :: "push rbp" "mov rbp, rsp"
 leave #n :: "leave" "ret"
 call  l  :: "call {{l}}"
 var   #o :: "[rbp{{o}}]"
+var   #o[0:2147483647] :: "[rbp+{{o}}]"
+args   #n  :: "sub rsp, {{n}}"
+unargs #n  :: "add rsp, {{n}}"
+arg   #o,r :: "mov [rsp+{{o}}], {{r}}"
 load  r,v  :: "mov {{r}}, {{v}}"
 store r,v  :: "mov {{v}}, {{r}}"
 addr  r,#o :: "lea {{r}}, [rbp{{o}}]"
+addr  r,#o[0:2147483647] :: "lea {{r}}, [rbp+{{o}}]"
 
 // ---- 型 ----
 // 名前・バイト数・符号。ここに書いた名前が、変数・引数・戻り値の型として使える

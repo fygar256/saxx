@@ -41,7 +41,8 @@ typedef struct Block { char *name; StrList *tags; Clause *clauses; int line; } B
 enum { RO_VAR, RO_IMM, RO_NUM, RO_TEXT };   /* TEXT: "@c" のような、その綴りだけ */
 typedef struct { int kind; char *name; long long num, lo, hi; } RuleOpnd;   /* lo hi: #b[lo:hi] の範囲（両端を含む） */
 enum { RU_LABEL, RU_GOTO, RU_IF, RU_SET, RU_ADD, RU_SUB,
-       RU_ENTER, RU_LEAVE, RU_CALL, RU_VAR, RU_LOAD, RU_STORE, RU_ADDR };
+       RU_ENTER, RU_LEAVE, RU_CALL, RU_VAR, RU_LOAD, RU_STORE, RU_ADDR,
+       RU_ARGS, RU_UNARGS, RU_ARG, RU_REF };        /* スタックで渡す引数 */
 typedef struct Rule {
     int kind, op, nopnd;
     RuleOpnd o[3];
@@ -66,6 +67,7 @@ void set_prefix(char *s);
 void set_scratch(StrList *l);
 void set_temp(StrList *l);
 void set_args(StrList *l);
+void set_stackargs(const char *base, const char *step, char *sp, const char *mode);
 void set_result(char *s);
 void set_frame(const char *dir, const char *base);
 void set_word(const char *s);

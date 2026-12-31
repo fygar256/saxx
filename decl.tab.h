@@ -74,21 +74,22 @@ extern int yydebug;
     K_IMM = 275,                   /* K_IMM  */
     K_TEMP = 276,                  /* K_TEMP  */
     K_ARGS = 277,                  /* K_ARGS  */
-    K_RESULT = 278,                /* K_RESULT  */
-    K_FRAME = 279,                 /* K_FRAME  */
-    K_WORD = 280,                  /* K_WORD  */
-    K_ALIGN = 281,                 /* K_ALIGN  */
-    K_REG = 282,                   /* K_REG  */
-    K_CALL = 283,                  /* K_CALL  */
-    ROLE = 284,                    /* ROLE  */
-    K_ONE = 285,                   /* K_ONE  */
-    K_SET = 286,                   /* K_SET  */
-    K_ARITH = 287,                 /* K_ARITH  */
-    ID = 288,                      /* ID  */
-    NUM = 289,                     /* NUM  */
-    STR = 290,                     /* STR  */
-    PATTERN = 291,                 /* PATTERN  */
-    CONDGOTO = 292                 /* CONDGOTO  */
+    K_STACKARGS = 278,             /* K_STACKARGS  */
+    K_RESULT = 279,                /* K_RESULT  */
+    K_FRAME = 280,                 /* K_FRAME  */
+    K_WORD = 281,                  /* K_WORD  */
+    K_ALIGN = 282,                 /* K_ALIGN  */
+    K_REG = 283,                   /* K_REG  */
+    K_CALL = 284,                  /* K_CALL  */
+    ROLE = 285,                    /* ROLE  */
+    K_ONE = 286,                   /* K_ONE  */
+    K_SET = 287,                   /* K_SET  */
+    K_ARITH = 288,                 /* K_ARITH  */
+    ID = 289,                      /* ID  */
+    NUM = 290,                     /* NUM  */
+    STR = 291,                     /* STR  */
+    PATTERN = 292,                 /* PATTERN  */
+    CONDGOTO = 293                 /* CONDGOTO  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -100,7 +101,7 @@ union YYSTYPE
 #line 24 "decl.y"
  char *str; int num; Action *act; LabelRef lab; StrList *list; RuleOpnd ro; 
 
-#line 104 "decl.tab.h"
+#line 105 "decl.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

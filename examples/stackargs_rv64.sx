@@ -1,0 +1,25 @@
+; スタックで渡す引数。100 + (-3) * 4 + 20 + 30 = 138
+.export _start
+.section .text
+_start:
+	call weigh(100, 1, 4, 0, 0, 0, 0, 20, 30, -3) -> a0
+	li a7, 93
+	ecall
+
+proc weigh(a, b, c, d, e, f, g, h, i, j: s8)	; 後ろの方の引数はスタックで来る。型も付けられる
+	local s
+	let s = a
+	for b = b to c			; 引数は、どこで渡されても普通の変数
+	  let t0 = s
+	  let t1 = j
+	  add t0, t0, t1
+	  let s = t0
+	next
+	let t0 = s
+	let t1 = h
+	add t0, t0, t1
+	let t1 = i
+	add t0, t0, t1
+	return t0
+endp
+.endsection

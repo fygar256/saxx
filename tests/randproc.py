@@ -9,6 +9,7 @@ R = random.Random(seed); M = (1 << 64) - 1
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 F = 'rv' if CPU == 'rvfar' else CPU
 AR = {'x86': 'rdi rsi rdx rcx r8 r9', 'rv': 'a0 a1 a2 a3 a4 a5 a6 a7', 'a64': 'x0 x1 x2 x3 x4 x5 x6 x7'}[F].split()
+NMAX = 13                                                  # レジスタに収まらない引数はスタックで渡る
 SV = {'x86': 'rbx', 'rv': 's1', 'a64': 'x19'}[F]           # 呼ばれた側が保存するレジスタ
 H = {'x86': 'rax', 'rv': 't0', 'a64': 'x9'}[F]; T = {'x86': 'rcx', 'rv': 't1', 'a64': 'x10'}[F]
 VALS = [0, 1, -1, 2, 5, 100, -100, 2047, 2048, -2049, 4095, 4096, 65536, 1 << 40, (1 << 63) - 1]
@@ -26,19 +27,19 @@ def hashed(v):
     for x in v: h = h * 3 + x & M
     return h
 body, main, want = [], ['.export _start', '.section .text', '_start:'], []
-for k in range(len(AR) + 1):                               # hash_k: 引数すべてで決まる値を返す
+for k in range(NMAX + 1):                               # hash_k: 引数すべてで決まる値を返す
     body += [f'proc hash{k}({", ".join(f"p{i}" for i in range(k))})', f'\tuses {SV}'] + li(H, k) + li(SV, 12345)
     for i in range(k): body += [mv(T, H), add(H, H), add(H, T), ld(T, f'p{i}'), add(H, T)]
     body += [f'\treturn {H}', 'endp']
 body += ['proc touch(p)'] + li(H, -1) + [ld(T, 'p'), {'x86': f'\tmov [{T}], {H}', 'rv': f'\tsd {H}, 0({T})', 'a64': f'\tstr {H}, [{T}]'}[F], 'endp']   # 大きい配列の端に書いても、ほかの変数を壊さない
 for i in range(N):
-    n = R.randint(0, len(AR)); v = [R.choice(VALS) for _ in range(n)]
+    n = R.randint(0, NMAX); v = [R.choice(VALS) for _ in range(n)]
     env = {f'p{j}': v[j] for j in range(n)}
     main += [f'\tcall case{i}({", ".join(map(str, v))}) -> {SV}']
     big = R.random() < .15
-    body += [f'proc case{i}({", ".join(env)})', f'\tuses {SV}', '\tlocal x, y, z' + (f', big[{R.choice([100, 600, 3000])}]' if big else '')]
-    if big: body += [f'\tcall touch(&big) -> {H}'] + [ld(AR[j], f'p{j}') for j in range(n)]
-    regs = {AR[j]: v[j] for j in range(n)}                 # 入った直後は引数のレジスタも読める
+    body += [f'proc case{i}({", ".join(env)})', f'\tuses {SV}', '\tlocal x, y, z' + (f', big[{R.choice([100, 600, 3000, 5000])}]' if big else '')]
+    if big: body += [f'\tcall touch(&big) -> {H}'] + [ld(AR[j], f'p{j}') for j in range(min(n, len(AR)))]
+    regs = {AR[j]: v[j] for j in range(min(n, len(AR)))}                 # 入った直後は引数のレジスタも読める
     s = R.choice(VALS); body += li(SV, s); regs[SV] = s
     def opnd(imm=True):
         r = R.random()
@@ -56,9 +57,10 @@ for i in range(N):
     res = []
     body.append(f'\tif {c}')
     for br in range(2):
-        m = R.randint(0, len(AR)); a = [opnd() for _ in range(m)]
+        m = R.randint(0, NMAX); a = [opnd() for _ in range(m)]
         if R.random() < .5 and n > 1:                      # 引数の入れ替えだけ。輪が必ずできる
-            p = list(range(n)); R.shuffle(p); a = [(AR[q], v[q]) for q in p]
+            p = list(range(min(n, len(AR)))); R.shuffle(p); a = [(AR[q], v[q]) for q in p]
+            if m > len(AR): a += [opnd() for _ in range(m - len(a))]
         body += [f'\t  call hash{len(a)}({", ".join(q for q, _ in a)}) -> x']; res.append(hashed([q for _, q in a]))
         body.append(['\telse', '\tendif'][br])
     x = res[0 if t else 1]

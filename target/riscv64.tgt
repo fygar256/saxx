@@ -77,6 +77,7 @@ sub x,y,#z :: "li t6, {{z}}" "sub {{x}}, {{y}}, t6"
 .reg t5 x30
 .reg t6 x31
 .args a0 a1 a2 a3 a4 a5 a6 a7
+.stackargs 0 8 sp        /* 9 個目からの引数。s0（入ったときの sp）の位置から 8 バイトおき */
 .result a0
 .temp t4 t5              /* 変数を読むための作業用レジスタ */
 .frame down 16           /* s0 は入ったときの sp。-8 に ra、-16 に s0 を置き、その下に変数が並ぶ */
@@ -87,10 +88,13 @@ enter #n :: "addi sp, sp, -16" "sd ra, 8(sp)" "sd s0, 0(sp)" "addi s0, sp, 16" "
 enter 0  :: "addi sp, sp, -16" "sd ra, 8(sp)" "sd s0, 0(sp)" "addi s0, sp, 16"
 leave #n :: "addi sp, s0, -16" "ld ra, 8(sp)" "ld s0, 0(sp)" "addi sp, sp, 16" "ret"
 call  l  :: "call {{l}}"
-var   #o[-2048:-1]    :: "{{o}}(s0)"
+var   #o[-2048:2047]    :: "{{o}}(s0)"
 load  r,v  :: "ld {{r}}, {{v}}"
 store r,v  :: "sd {{r}}, {{v}}"
-addr  r,#o[-2048:-1]  :: "addi {{r}}, s0, {{o}}"
+args   #n[1:2048]  :: "addi sp, sp, -{{n}}"
+unargs #n[1:2047]  :: "addi sp, sp, {{n}}"
+arg   #o[0:2047],r :: "sd {{r}}, {{o}}(sp)"
+addr  r,#o[-2048:2047]  :: "addi {{r}}, s0, {{o}}"
 addr  r,#o :: "li t6, {{o}}" "add {{r}}, s0, t6"
 
 // ---- 型 ----

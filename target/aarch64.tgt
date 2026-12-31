@@ -104,6 +104,7 @@ sub x,y,#z :: "movz x16, #(({{z}})&0xffff)" "movk x16, #((({{z}})>>16)&0xffff), 
 .reg sp : wsp
 .reg xzr : wzr
 .args x0 x1 x2 x3 x4 x5 x6 x7
+.stackargs 16 8 sp frame /* 9 個目からの引数。x29 からフレームの大きさ＋16 の位置にあるので、入口で変数に写す */
 .result x0
 .temp x15 x17            /* 変数を読むための作業用レジスタ */
 .frame up 16             /* x29 = sp。+0 に x29、+8 に x30 を置き、その上に変数が並ぶ（ldr の届く範囲が広い） */
@@ -117,6 +118,10 @@ call  l  :: "bl {{l}}"
 var   #o[0:32760] :: "[x29, #{{o}}]"
 load  r,v  :: "ldr {{r}}, {{v}}"
 store r,v  :: "str {{r}}, {{v}}"
+args   #n[1:4095]   :: "sub sp, sp, #{{n}}"
+unargs #n[1:4095]   :: "add sp, sp, #{{n}}"
+arg   #o[0:32760],r :: "str {{r}}, [sp, #{{o}}]"
+ref   r             :: "[{{r}}]"          /* フレームが大きく、写す元に直接届かないとき */
 addr  r,#o[0:4095]     :: "add {{r}}, x29, #{{o}}"
 addr  r,#o[4096:16777215] :: "add {{r}}, x29, #({{o}}>>12), lsl #12" "add {{r}}, {{r}}, #({{o}}&4095)"
 

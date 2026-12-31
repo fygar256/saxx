@@ -26,7 +26,7 @@ static RuleOpnd ropnd(int kind, char *s){
 %token NL SEP GOTO UNLESS A_IF ASSIGN
 %token K_COMMENT K_OP K_BLOCK K_ENDBLOCK K_PREFIX K_SCRATCH K_LABEL K_IF
 %token K_TYPE K_ACCESS K_WIDTH K_IMM
-%token K_TEMP K_ARGS K_RESULT K_FRAME K_WORD K_ALIGN K_REG K_CALL
+%token K_TEMP K_ARGS K_STACKARGS K_RESULT K_FRAME K_WORD K_ALIGN K_REG K_CALL
 %token <num> ROLE K_ONE K_SET K_ARITH
 %token <str> ID NUM STR PATTERN CONDGOTO
 %type <act> actions action
@@ -51,6 +51,8 @@ directive
      | K_SCRATCH ids                { set_scratch($2); }
      | K_TEMP ids                   { set_temp($2); }
      | K_ARGS ids                   { set_args($2); }
+     | K_STACKARGS NUM NUM ID       { set_stackargs($2, $3, $4, NULL); }
+     | K_STACKARGS NUM NUM ID ID    { set_stackargs($2, $3, $4, $5); }
      | K_RESULT ID                  { set_result($2); }
      | K_FRAME ID NUM               { set_frame($2, $3); }
      | K_WORD NUM                   { set_word($2); }

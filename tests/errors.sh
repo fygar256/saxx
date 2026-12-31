@@ -11,8 +11,9 @@ bad 2 'の中に手続き'     'proc f()\nproc g()\nendp\nendp'
 bad 2 '中に書けません'   'if rax == 0\nproc f()\nendp\nendif'
 bad 1 'レジスタの名前'   'proc f(rax)\nendp'
 bad 1 'レジスタの名前'   'proc f(EBX)\nendp'
+grep -v '^\.stackargs' "$D/target/x86_64.tgt" > "$W/s.tgt"
 bad 1 '宣言済み'         'proc f(a, a)\nendp'
-bad 1 '引数が多すぎ'     'proc f(a, b, c, d, e, g, h)\nendp'
+bad 1 '引数が多すぎ'     'proc f(a, b, c, d, e, g, h)\nendp' "$W/s.tgt"
 bad 1 '空の項目'         'proc f(a, , b)\nendp'
 bad 1 '名前にできません' 'proc f(1a)\nendp'
 bad 1 '名前にできません' 'proc f+(a)\nendp'
@@ -27,7 +28,17 @@ bad 1 'の中ではありません' 'return rax'
 bad 1 '始まりがありません' 'endp'
 bad 2 'レジスタの名前ではありません' 'proc f()\nuses foo\nendp'
 bad 2 '戻り値のレジスタ' 'proc f()\nuses eax\nendp'
-bad 1 '引数が多すぎ'     'call f(1, 2, 3, 4, 5, 6, 7)'
+bad 1 '引数が多すぎ'     'call f(1, 2, 3, 4, 5, 6, 7)' "$W/s.tgt"
+# スタックで渡す引数
+bad 1 '宣言済み'         'proc f(a, b, c, d, e, g, a)\nendp'
+bad 1 'が動くので'       'call f(1, 2, 3, 4, 5, 6, [rsp+8])'
+bad 1 'が動くので'       'call f(rsp, 2, 3, 4, 5, 6, 7)'
+bad 1 '幅が足りません'   'call f(1, 2, 3, 4, 5, 6, eax)'
+bad 1 '作業用レジスタ'   'call f(1, 2, 3, 4, 5, 6, r11)'
+bad 3 '300 は u8 に入りません' 'proc f(a, b, c, d, e, g, h: u8)\nendp\ncall f(1, 2, 3, 4, 5, 6, 300)'
+bad 3 '引数は 7 個です'  'proc f(a, b, c, d, e, g, h: u8)\nendp\ncall f(1, 2, 3, 4, 5, 6)'
+grep -v '^arg ' "$D/target/x86_64.tgt" > "$W/a.tgt"
+bad 1 '規則がありません' 'call f(1, 2, 3, 4, 5, 6, 7)' "$W/a.tgt"
 bad 1 '間接呼び出し'     'call rax(1)'
 bad 1 '作業用レジスタ'   'call f(r10)'
 bad 1 '幅が足りません'   'call f(eax)'
