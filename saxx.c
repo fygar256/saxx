@@ -111,6 +111,12 @@ typedef struct Reg { StrList *full, *part; struct Reg *next; } Reg;   /* 同じ�
 static Reg *regs;
 static StrList *temps, *args; static char *result;
 static int frame_dir; static long long frame_base, word_size = 8, frame_align = 16;   /* frame_dir: -1 下へ、1 上へ、0 宣言なし */
+typedef struct Type { char *name; int size, uns; long long lo, hi; struct Type *next; } Type;   /* .type の宣言 */
+static Type *types;
+typedef struct Access { int size; StrList *words; struct Access *next; } Access;   /* 普通の命令が読み書きする大きさ */
+static Access *accesses;
+static StrList *widths;                               /* .reg の名前の幅。先頭が full、続きが part の順 */
+static long long imm_lo = LLONG_MIN, imm_hi = LLONG_MAX;
 static Clause *all_clauses, *last_clause;
 static Rule *rules, *last_rule;
 static Block *cur_block;
@@ -148,13 +154,44 @@ void add_reg(StrList *full, StrList *part){
     if(!full){ decl_error(decl_line, ".reg にレジスタの名前がありません"); return; }
     r->full = full; r->part = part; r->next = regs; regs = r;
 }
+static Type *find_type(const char *s){
+    Type *t; for(t = types; t; t = t->next) if(ci_eq(t->name, s)) return t;
+    return NULL;
+}
+void add_type(char *name, const char *size, const char *sign){
+    Type *t = xalloc(sizeof *t); long long n = size_num(size, 1);
+    if(n != 1 && n != 2 && n != 4 && n != 8){ decl_error(decl_line, ".type の大きさは 1 2 4 8 のどれかです"); return; }
+    if(strcmp(sign, "signed") && strcmp(sign, "unsigned")){ decl_error(decl_line, ".type の最後は signed か unsigned です"); return; }
+    if(find_type(name)){ decl_error(decl_line, "型 '%s' は宣言済みです", name); return; }
+    t->name = name; t->size = (int)n; t->uns = sign[0] == 'u';
+    t->lo = t->uns ? 0 : n == 8 ? LLONG_MIN : -(1LL << (8 * n - 1));
+    t->hi = n == 8 ? LLONG_MAX : t->uns ? (1LL << 8 * n) - 1 : (1LL << (8 * n - 1)) - 1;
+    t->next = types; types = t;
+}
+void add_access(const char *size, StrList *words){
+    Access *a = xalloc(sizeof *a);
+    a->size = (int)size_num(size, 0); a->words = words; a->next = accesses; accesses = a;
+}
+void set_width(StrList *l){ widths = l; for(; l; l = l->next) size_num(l->s, 1); }
+void set_imm(const char *lo, const char *hi){
+    if(!parse_int(lo, &imm_lo) || !parse_int(hi, &imm_hi) || imm_lo > imm_hi) decl_error(decl_line, ".imm の範囲が正しくありません");
+}
+void rule_types(StrList *l){                          /* 直前に登録した規則に型を付ける */
+    const StrList *p;
+    if(!l) return;
+    if(last_rule->kind != RU_VAR && last_rule->kind != RU_LOAD && last_rule->kind != RU_STORE)
+        decl_error(decl_line, "型を付けられる規則は var・load・store です");
+    for(p = l; p; p = p->next) if(!find_type(p->s)) decl_error(decl_line, "型 '%s' は宣言されていません", p->s);
+    last_rule->types = l;
+}
 Action *named_action(char *name, StrList *l){         /* 手続きと局所変数の動作 */
     static const struct { const char *name; int kind, n; } t[] = { {"enter",ACT_ENTER,2}, {"leave",ACT_LEAVE,0},
-        {"local",ACT_LOCAL,1}, {"save",ACT_SAVE,1}, {"call",ACT_CALL,2}, {"addr",ACT_ADDR,2} };
+        {"local",ACT_LOCAL,1}, {"save",ACT_SAVE,1}, {"call",ACT_CALL,2}, {"addr",ACT_ADDR,2},
+        {"returns",ACT_RETURNS,1} };
     Action *a = xalloc(sizeof *a); const StrList *p; int i, n = 0;
     for(p = l; p; p = p->next) n++;
-    for(i = 0; i < 6 && strcmp(t[i].name, name); i++) ;
-    if(i == 6) decl_error(decl_line, "'%s' という動作はありません", name);
+    for(i = 0; i < 7 && strcmp(t[i].name, name); i++) ;
+    if(i == 7) decl_error(decl_line, "'%s' という動作はありません", name);
     else if(n != t[i].n) decl_error(decl_line, "動作 '%s' の引数は %d 個です", name, t[i].n);
     else { a->kind = t[i].kind; if(n){ a->x = l->s; if(n > 1) a->y = l->next->s; } }
     return a;
@@ -271,16 +308,35 @@ static int rule_score(const Rule *r, char **v){
     }
     return s;
 }
-static const Rule *find_rule(int kind, int op, char **v, int *score){
-    const Rule *r, *best = NULL; int s;
+static int has_type(const Rule *r, const Type *t){
+    const StrList *p; for(p = r->types; p; p = p->next) if(ci_eq(p->s, t->name)) return 1;
+    return 0;
+}
+static int typed_rules(int kind, const Type *t){      /* 型 t のための規則があるか */
+    const Rule *r; for(r = rules; t && r; r = r->next) if(r->kind == kind && has_type(r, t)) return 1;
+    return 0;
+}
+static const Rule *find_typed(int kind, int op, const Type *ty, char **v, int *score){
+    const Rule *r, *best = NULL; int s, own = typed_rules(kind, ty);   /* 型の規則があれば、その中だけで選ぶ */
     *score = -1;
     for(r = rules; r; r = r->next){
+        if(own ? !has_type(r, ty) : r->types != NULL) continue;
         if(r->kind != kind || (kind == RU_IF && r->op != op)) continue;
         if((s = rule_score(r, v)) > *score){ *score = s; best = r; }
     }
     return best;
 }
-/* {{.名前}} は、規則を使うたびに新しくなるその場限りのラベル。seq は使った回の番号 */
+static const Rule *find_rule(int kind, int op, char **v, int *score){ return find_typed(kind, op, NULL, v, score); }
+static const char *narrow_reg(const char *s, int k){  /* レジスタ s の、.reg の ':' の後ろの k 番目の名前 */
+    const Reg *r; const StrList *p;
+    for(r = regs; r; r = r->next) for(p = r->full; p; p = p->next) if(ci_eq(p->s, s)){
+        for(p = r->part; p && --k > 0; p = p->next) ;
+        return p ? p->s : NULL;
+    }
+    return NULL;
+}
+/* {{r.1}} は、レジスタ r の幅の狭い名前の 1 番目。
+ * {{.名前}} は、規則を使うたびに新しくなるその場限りのラベル。seq は使った回の番号 */
 static char *expand(const Rule *r, const char *t, char **v, const char *lab, int seq){
     char *o = xstrdup("");
     while(*t){
@@ -291,6 +347,14 @@ static char *expand(const Rule *r, const char *t, char **v, const char *lab, int
         for(i = 0; i < r->nopnd; i++) if(r->o[i].kind < RO_NUM && !strcmp(r->o[i].name, nm)){
             val = v[i];                               /* 範囲で選んだ数は、確かめた値そのものを 10 進で書く */
             if(r->o[i].kind == RO_IMM && is_ranged(&r->o[i]) && parse_int(v[i], &num)) val = xfmt("%lld", num);
+        }
+        if(!val && nm[0] != '.' && strchr(nm, '.')){
+            char *q = strchr(nm, '.'); int k = atoi(q + 1);
+            for(i = 0; i < r->nopnd; i++) if(r->o[i].kind == RO_VAR && k > 0 && (int)strlen(r->o[i].name) == (int)(q - nm)
+                && !strncmp(r->o[i].name, nm, (size_t)(q - nm))){
+                val = narrow_reg(v[i], k);
+                if(!val){ src_error(src_line, "'%s' には、この型に合う幅の名前がありません", v[i]); val = "?"; }
+            }
         }
         if(nm[0] == '.' && nm[1]) val = xfmt("%sr%d_%s", prefix, seq, nm + 1);
         if(r->lab && !strcmp(r->lab, nm)) val = lab;
@@ -319,13 +383,15 @@ static void emit_goto(char *lab){
     if(!r){ src_error(src_line, "ターゲットに goto の規則がありません"); return; }
     apply(r, NULL, lab);
 }
-static void emit_op(int kind, char *x, char *y, char *z){
+static void emit_typed(int kind, const Type *ty, char *x, char *y, char *z){
     static const char *nm[] = { "label","goto","if","set","add","sub","enter","leave","call","var","load","store","addr" };
     char *v[3]; int s; const Rule *r;
     v[0] = x; v[1] = y; v[2] = z;
-    if(!(r = find_rule(kind, 0, v, &s))){ src_error(src_line, "ターゲットに '%s' の規則がありません", nm[kind]); return; }
+    if(ty && ty->size != word_size && !typed_rules(kind, ty)){ src_error(src_line, "ターゲットに '%s.%s' の規則がありません", nm[kind], ty->name); return; }
+    if(!(r = find_typed(kind, 0, ty, v, &s))){ src_error(src_line, "ターゲットに '%s' の規則がありません", nm[kind]); return; }
     apply(r, v, NULL);
 }
+static void emit_op(int kind, char *x, char *y, char *z){ emit_typed(kind, NULL, x, y, z); }
 static void emit_if(int op, char *a, char *b, char *lab){    /* 左右を入れ替えた規則も探す */
     char *v[2], *w[2]; int s, t; const Rule *r, *q;
     v[0] = a; v[1] = b; w[0] = b; w[1] = a;
@@ -392,10 +458,14 @@ static Frame *top; static int block_seq;
 
 /* ================= 手続きと局所変数 =================
  * 呼び出し規約・フレームの形・レジスタの名前は、すべてターゲットの宣言（.args .frame .reg enter load など）で決まる。
- * 変数はフレームの中の 1 語（.word バイト）で、構造化構文では .temp のレジスタに読んでから使う。 */
-typedef struct Local { char *name; long long ofs; char *text; struct Local *next; } Local;
+ * 変数はフレームの中の 1 語（.word バイト）か、.type で宣言した型の大きさで、構造化構文では .temp のレジスタに読んでから使う。 */
+typedef struct Local { char *name; const Type *type; long long ofs; char *text; struct Local *next; } Local;
+typedef struct Param { const Type *type; struct Param *next; } Param;
+typedef struct Sig { char *name; Param *params; const Type *ret; int typed, n; struct Sig *next; } Sig;   /* 手続きの形 */
+typedef struct Call { char *name; StrList *args; int line, n; struct Call *next; } Call;
+static Sig *sigs; static Call *calls;
 typedef struct Save { char *reg; Local *slot; struct Save *next; } Save;
-static struct { char *name; int line; long long used; Local *vars; Save *saves; int enter; char *indent; } proc;
+static struct { char *name; int line; long long used; Local *vars; Save *saves; int enter; char *indent; Sig *sig; } proc;
 
 static const StrList *in_list(const StrList *l, const char *s, int n){
     for(; l; l = l->next) if((int)strlen(l->s) == n && !strncasecmp(l->s, s, (size_t)n)) return l;
@@ -455,11 +525,45 @@ static char *place(const Local *v){                   /* 命令に書ける、�
     src_error(src_line, "'%s' は命令で直接届く範囲の外です。大きい配列を後ろで宣言するか、番地を取って使います", *v->name ? v->name : "保存するレジスタの場所");
     return "?";
 }
-static void emit_load(char *r, const Local *v){ emit_op(RU_LOAD, r, place(v), NULL); }
-static void emit_store(char *r, const Local *v){ full_reg(r); emit_op(RU_STORE, r, place(v), NULL); }
+static void emit_load(char *r, const Local *v){ emit_typed(RU_LOAD, v->type, r, place(v), NULL); }
+static void emit_store(char *r, const Local *v){ full_reg(r); emit_typed(RU_STORE, v->type, r, place(v), NULL); }
+static void check_const(const Type *t, const char *s){   /* 数 s が型 t に入るか */
+    long long n;
+    if(!t || !parse_int(s, &n)) return;
+    if(t->size == 8){ if(t->uns && *s == '-' && n) src_error(src_line, "%s は %s に入りません（負の数は使えません）", s, t->name); return; }
+    if(n < t->lo || n > t->hi) src_error(src_line, "%s は %s に入りません（%lld から %lld まで）", s, t->name, t->lo, t->hi);
+}
+/* 普通の命令 s が読み書きする大きさ。.access の語（後に書いた方が優先）、なければ括弧の外の最初のレジスタの幅。
+ * 0 は確かめない命令（lea など）、-1 は不明 */
+static int access_size(const char *s){
+    int i = 0, n, q, d = 0, size = -1, reg = -1;
+    while(s[i]){
+        const Access *a; char *w; const Reg *r; const StrList *p, *z;
+        if(s[i] == '"'){ for(i++; s[i] && s[i] != '"'; i++) if(s[i] == '\\' && s[i+1]) i++;
+                         if(s[i]) i++;
+                         continue; }
+        if((q = quoted(s, i))){ i += q; continue; }
+        if(strchr("([{", s[i])) d++;
+        if(strchr(")]}", s[i])) d--;
+        if(!(n = word_len(s + i))){ i++; continue; }
+        w = xsub(s, i, i + n); i += n;
+        if(find_local(w) || s[i] == ':') continue;
+        for(a = accesses; a; a = a->next) if(in_list(a->words, w, n)) size = a->size;
+        if(d || reg >= 0 || !widths || !(r = reg_of(w, NULL))) continue;
+        z = widths; if(!in_list(r->full, w, n)) for(p = r->part, z = z->next; p && z && !ci_eq(p->s, w); p = p->next) z = z->next;
+        if(z) reg = atoi(z->s);
+    }
+    return size >= 0 ? size : reg;
+}
+static void check_access(const Local *v, const char *s){
+    int n;
+    if(!v->type || !(n = access_size(s)) || n == v->type->size || (n < 0 && v->type->size == word_size)) return;
+    if(n < 0) src_error(src_line, "'%s'（%s）を読み書きする大きさが、この命令からは分かりません。大きさを書くか、構文の代入を使います", v->name, v->type->name);
+    else src_error(src_line, "'%s' は %s（%d バイト）ですが、この命令は %d バイトを読み書きします", v->name, v->type->name, v->type->size, n);
+}
 /* 命令やオペランドの綴り s の中の変数名を、フレームの場所に置き換える。
  * 変数名はオペランド全体でなければならない。[buf+8] のような式には、位置の数になる buf.ofs を使う。 */
-static char *subst_vars(char *s, int from){
+static char *subst_text(char *s, int from, int raw){   /* raw: 普通の命令。型の大きさも確かめる */
     char *o; int i = from, n, q, done = 0;
     if(!proc.name || !proc.vars) return s;
     o = xstrdup("");
@@ -479,11 +583,13 @@ static char *subst_vars(char *s, int from){
         b = i + n; while(isspace((unsigned char)s[b])) b++;
         if(!isofs && ((a >= 0 && s[a] != ',' && !isword(s[a])) || (s[b] && s[b] != ',')))
             src_error(src_line, "変数 '%s' は式の中に書けません。フレームでの位置が要るなら '%s.ofs' を使います", w, w);
+        if(raw && !isofs) check_access(v, s);
         o = xfmt("%s%.*s%s", o, i - done, s + done, !isofs ? place(v) : a < 0 && !s[b] ? xfmt("%lld", v->ofs) : xfmt("(%lld)", v->ofs));
         i += n; done = i;
     }
     return xfmt("%s%s", o, s + done);
 }
+static char *subst_vars(char *s, int from){ return subst_text(s, from, 0); }
 static char *subst_line(char *s){                     /* 普通の命令。先頭のラベルと命令の名前は変数と見ない */
     int i = 0, n;
     if(!proc.name) return s;
@@ -493,7 +599,7 @@ static char *subst_line(char *s){                     /* 普通の命令。先�
         if(!n || s[i] != ':') break;
         i++;
     }
-    return subst_vars(s, i);
+    return subst_text(s, i, 1);
 }
 
 static char *to_reg(char *s, int t){                  /* 変数なら t 番の .temp に読む。違えばそのまま */
@@ -502,15 +608,23 @@ static char *to_reg(char *s, int t){                  /* 変数なら t 番の .
     s = temp(t); emit_load(s, v);
     return s;
 }
+static char *to_opnd(char *s, int t){                 /* 命令に直接書けない大きさの数（.imm の外）も .temp に読む */
+    long long n;
+    if(find_local(s) || !parse_int(s, &n) || (n >= imm_lo && n <= imm_hi)) return find_local(s) || !parse_int(s, &n) || n >= 0 || *s == '-' ? to_reg(s, t) : xfmt("%lld", n);
+    emit_op(RU_SET, temp(t), s, NULL); return temp(t);
+}
 static void emit_addr(char *x, const char *name){
     const Local *d = find_local(x), *v = find_local(name); char *r = d ? temp(0) : x;
     if(!v){ src_error(src_line, "'%s' という変数はありません", name); return; }
     if(!d) full_reg(x);
     emit_op(RU_ADDR, r, xfmt("%lld", v->ofs), NULL);
-    if(d) emit_store(r, d);
+    if(d && d->type && d->type->size != word_size)
+        src_error(src_line, "'%s' は %s なので、番地が入りません", d->name, d->type->name);
+    else if(d) emit_store(r, d);
 }
 static void emit_set(char *x, char *y){               /* x := y。どちらも変数でよい */
     const Local *d = find_local(x), *v = find_local(y); long long n; int part;
+    if(d) check_const(d->type, y);
     if(ci_eq(x, y) && reg_of(x, &part) && !part) return;      /* 同じレジスタ */
     if(!d && !v){ emit_op(RU_SET, subst_vars(x, 0), subst_vars(y, 0), NULL); return; }
     if(d && reg_of(y, NULL)){ emit_store(y, d); return; }
@@ -522,14 +636,32 @@ static void emit_set(char *x, char *y){               /* x := y。どちらも�
 }
 static void emit_arith(int kind, char *x, char *y, char *z){
     const Local *d = find_local(x); char *r;
-    if(d || find_local(y) || find_local(z)){ if(!d) full_reg(x); full_reg(y); full_reg(z); }
-    y = to_reg(y, 0); z = to_reg(z, 1); r = d ? temp(0) : subst_vars(x, 0);
+    if(d || find_local(y) || find_local(z)){ if(!d) full_reg(x); full_reg(y); full_reg(z);
+        y = to_opnd(y, 0); z = to_opnd(z, 1); }
+    else { y = to_reg(y, 0); z = to_reg(z, 1); }
+    r = d ? temp(0) : subst_vars(x, 0);
     emit_op(kind, r, y, z);
     if(d) emit_store(r, d);
 }
+static int is_wide_uns(const Type *t){ return t && t->uns && t->size == word_size; }
+/* 語より狭い型は、値を変えずに 1 語へ広げて読むので、符号付きで比べて正しい。
+ * 1 語の符号なしの型だけは、比較そのものを符号なしに変える。 */
+static int typed_op(int op, const Local *a, const Local *b){
+    static const int uns[] = { OP_EQ, OP_NE, OP_LTU, OP_LEU, OP_GTU, OP_GEU, OP_LTU, OP_LEU, OP_GTU, OP_GEU };
+    const Type *s = a ? a->type : NULL, *t = b ? b->type : NULL;
+    if(!is_wide_uns(s) && !is_wide_uns(t)) return op;
+    if(op < OP_LTU && ((s && !s->uns) || (t && !t->uns)))
+        src_error(src_line, "'%s'（%s）と '%s'（%s）は、符号の有無が違うので比べられません", a->name, s->name, b->name, t->name);
+    return uns[op];
+}
 static void emit_branch(int op, char *a, char *b, char *lab){
-    if(find_local(a) || find_local(b)){ full_reg(a); full_reg(b); }
-    a = to_reg(a, 0); b = to_reg(b, 1);
+    const Local *x = find_local(a), *y = find_local(b);
+    if(x || y){
+        full_reg(a); full_reg(b);
+        if(x) check_const(x->type, b);
+        if(y) check_const(y->type, a);
+        op = typed_op(op, x, y); a = to_opnd(a, 0); b = to_opnd(b, 1);
+    } else { a = to_reg(a, 0); b = to_reg(b, 1); }
     emit_if(op, a, b, lab);
 }
 static StrList *split_list(char *s){                  /* 括弧の外のカンマで分ける */
@@ -546,19 +678,30 @@ static StrList *split_list(char *s){                  /* 括弧の外のカン�
         if(!s[i]) return l;
     }
 }
-static Local *add_local(char *name, long long words){
-    Local *v = xalloc(sizeof *v); char *o[1]; const Rule *r; int s; long long size = words * word_size;
-    v->name = name; v->ofs = frame_dir < 0 ? -(frame_base + proc.used + size) : frame_base + proc.used;
-    proc.used += size; v->next = proc.vars; proc.vars = v;
+static Local *add_local(char *name, long long n, const Type *ty){
+    Local *v = xalloc(sizeof *v); char *o[1]; const Rule *r; int s;
+    long long al = ty ? ty->size : word_size, size = n * al;      /* どの変数も、その大きさの倍数の位置に置く */
+    v->name = name; v->type = ty;
+    if(frame_dir < 0){ proc.used = (proc.used + size + al - 1) / al * al; v->ofs = -(frame_base + proc.used); }
+    else { proc.used = (proc.used + al - 1) / al * al; v->ofs = frame_base + proc.used; proc.used += size; }
+    v->next = proc.vars; proc.vars = v;
     o[0] = xfmt("%lld", v->ofs);
-    if((r = find_rule(RU_VAR, 0, o, &s))) v->text = expand(r, r->out->s, o, NULL, 0);
+    if((r = find_typed(RU_VAR, 0, ty, o, &s))) v->text = expand(r, r->out->s, o, NULL, 0);
     return v;                                         /* 遠すぎる変数は text が NULL。番地だけは取れる */
 }
-static void new_local(char *name, long long words){
+static char *split_type(char *s, const Type **ty){     /* 名前: 型。型が無ければ *ty は NULL */
+    char *c = strchr(s, ':'), *t;
+    *ty = NULL;
+    if(!c) return s;
+    t = xsub(c, 1, (int)strlen(c));
+    if(!(*ty = find_type(t))) src_error(src_line, "'%s' という型はありません", t);
+    return xsub(s, 0, (int)(c - s));
+}
+static void new_local(char *name, long long n, const Type *ty){
     if(!is_name(name)) src_error(src_line, "'%s' は変数の名前にできません", name);
     else if(reg_of(name, NULL)) src_error(src_line, "'%s' はレジスタの名前なので、変数の名前にできません", name);
     else if(find_local(name)) src_error(src_line, "変数 '%s' は、この手続きで宣言済みです", name);
-    else add_local(name, words);
+    else add_local(name, n, ty);
 }
 static void do_enter(char *name, char *params){
     const StrList *p = split_list(params), *r = args;
@@ -570,19 +713,31 @@ static void do_enter(char *name, char *params){
     proc.name = name; proc.line = src_line; proc.indent = *indent ? indent : "\t";
     put(0, xfmt("%s:", name), NULL);
     put(2, "", NULL);                                 /* フレームの大きさが決まる手続きの終わりで埋める */
+    { Sig *g = xalloc(sizeof *g); g->name = name; g->next = sigs; sigs = proc.sig = g; }
     for(; p; p = p->next, r = r->next){
+        const Type *ty; char *nm = split_type(p->s, &ty); Param *q = xalloc(sizeof *q), **e = &proc.sig->params;
+        q->type = ty; while(*e) e = &(*e)->next;
+        *e = q; proc.sig->n++; if(ty) proc.sig->typed = 1;
         if(!r){ src_error(src_line, "引数が多すぎます（このターゲットではレジスタで渡せる数まで）"); return; }
-        new_local(p->s, 1);
-        if(find_local(p->s)) emit_store(r->s, find_local(p->s));
+        new_local(nm, 1, ty);
+        if(find_local(nm)) emit_store(r->s, find_local(nm));
     }
 }
 static int in_proc(const char *what){
     if(proc.name) return 1;
     src_error(src_line, "%s は手続きの中に書きます", what); return 0;
 }
+static void do_returns(char *t){                      /* 戻り値の型 */
+    if(!proc.name) return;
+    if(!(proc.sig->ret = find_type(t))) src_error(src_line, "'%s' という型はありません", t);
+    proc.sig->typed = 1;
+}
 static void do_leave(void){
     const Save *s; char *n[1], *t = xstrdup(""); const Rule *r; const StrList *l; int i, k;
     if(!in_proc("手続きの終わり")) return;
+    if(proc.sig->ret && proc.sig->ret->size != word_size && result){   /* 戻り値を型の大きさに切り、1 語へ広げる */
+        const Local *v = add_local("", 1, proc.sig->ret); emit_store(result, v); emit_load(result, v);
+    }
     for(s = proc.saves; s; s = s->next) emit_load(s->reg, s->slot);
     n[0] = xfmt("%lld", (proc.used + frame_align - 1) / frame_align * frame_align);
     if((r = find_rule(RU_ENTER, 0, n, &k))){
@@ -597,11 +752,11 @@ static void do_local(char *list){
     const StrList *p = split_list(list);
     if(!in_proc("局所変数の宣言")) return;
     if(!p) src_error(src_line, "変数の名前がありません");
-    for(; p; p = p->next){                            /* 名前 か 名前[語数] */
-        char *b = strchr(p->s, '['); long long n = 1; int len = (int)strlen(p->s);
-        if(b && (p->s[len-1] != ']' || !parse_int(xsub(b, 1, len - 1 - (int)(b - p->s)), &n) || n < 1 || n > 1 << 24)){
+    for(; p; p = p->next){                            /* 名前 か 名前[個数]。後ろに : 型 */
+        const Type *ty; char *w = split_type(p->s, &ty), *b = strchr(w, '['); long long n = 1; int len = (int)strlen(w);
+        if(b && (w[len-1] != ']' || !parse_int(xsub(b, 1, len - 1 - (int)(b - w)), &n) || n < 1 || n > 1 << 24)){
             src_error(src_line, "'%s': 配列の大きさは 1 以上の数で書きます", p->s); continue; }
-        new_local(b ? xsub(p->s, 0, (int)(b - p->s)) : p->s, n);
+        new_local(b ? xsub(w, 0, (int)(b - w)) : w, n, ty);
     }
 }
 static void do_save(char *list){
@@ -612,7 +767,7 @@ static void do_save(char *list){
         const Reg *r = reg_of(p->s, NULL); Save *s;
         if(!r){ src_error(src_line, "'%s' はレジスタの名前ではありません", p->s); continue; }
         if(result && same_reg(result, r->full->s)){ src_error(src_line, "'%s' は戻り値のレジスタなので、保存の対象にできません", p->s); continue; }
-        s = xalloc(sizeof *s); s->reg = r->full->s; s->slot = add_local("", 1); s->next = proc.saves; proc.saves = s;
+        s = xalloc(sizeof *s); s->reg = r->full->s; s->slot = add_local("", 1, NULL); s->next = proc.saves; proc.saves = s;
         emit_store(s->reg, s->slot);
     }
 }
@@ -656,6 +811,22 @@ static void do_call(char *name, char *list){
     }
     if(!(r = find_rule(RU_CALL, 0, NULL, &s))){ src_error(src_line, "ターゲットに 'call' の規則がありません"); return; }
     apply(r, NULL, name);
+    { Call *c = xalloc(sizeof *c); c->name = name; c->args = split_list(list); c->line = src_line; c->n = n; c->next = calls; calls = c; }
+}
+static void check_calls(void){                        /* 型を書いた手続きの呼び出しは、引数の数と定数の範囲を確かめる */
+    const Call *c; const Sig *g; const Param *p; const StrList *a; int keep = src_line;
+    for(c = calls; c; c = c->next){
+        for(g = sigs; g && strcmp(g->name, c->name); g = g->next) ;
+        if(!g || !g->typed) continue;
+        src_line = c->line;
+        if(c->n != g->n){ src_error(c->line, "'%s' の引数は %d 個です（ここでは %d 個）", c->name, g->n, c->n); continue; }
+        for(p = g->params, a = c->args; p && a; p = p->next, a = a->next){
+            check_const(p->type, a->s);
+            if(a->s[0] == '&' && p->type && p->type->size != word_size)
+                src_error(c->line, "'%s' は番地なので、%s の引数に入りません", a->s, p->type->name);
+        }
+    }
+    src_line = keep;
 }
 
 /* ================= 条件 ================= */
@@ -829,10 +1000,13 @@ static void run_actions(const Clause *c, const Cap *env){
     case ACT_IF: case ACT_UNLESS:
         if((l = resolve(&a->lab, env))) gen(parse_text(a->cond, env), a->kind == ACT_IF, l);
         break;
-    case ACT_SET: emit_set(value(env, a->x), value(env, a->y)); break;
+    case ACT_SET:
+        if(!strcmp(a->x, "result") && !find_cap(env, a->x) && proc.name) check_const(proc.sig->ret, value(env, a->y));
+        emit_set(value(env, a->x), value(env, a->y)); break;
     case ACT_ADD: emit_arith(RU_ADD, value(env, a->x), value(env, a->y), value(env, a->z)); break;
     case ACT_SUB: emit_arith(RU_SUB, value(env, a->x), value(env, a->y), value(env, a->z)); break;
     case ACT_ENTER: do_enter(value(env, a->x), value(env, a->y)); break;
+    case ACT_RETURNS: do_returns(value(env, a->x)); break;
     case ACT_LEAVE: do_leave(); break;
     case ACT_LOCAL: do_local(value(env, a->x)); break;
     case ACT_SAVE: do_save(value(env, a->x)); break;
@@ -953,11 +1127,14 @@ int main(int argc, char **argv){
     if(cur_block){ decl_error(cur_block->line, ".block %s が閉じていません", cur_block->name); return 1; }
     reading_target = 1;
     if(decl_parse(files[1])) return 1;
+    { const Type *t; for(t = types; t; t = t->next) if(t->size > word_size){
+        fprintf(stderr, "%s: error: 型 '%s' が 1 語（%lld バイト）より大きいです\n", files[1], t->name, word_size); return 1; } }
 
     src_file = files[2];
     if(!(f = fopen(src_file, "r"))){ fprintf(stderr, "saxx: %s を開けません\n", src_file); return 1; }
     while(getline(&line, &cap, f) >= 0){ src_line++; source_line(line, listing); }
     fclose(f);
+    check_calls();
     for(; top; top = top->up) src_error(top->line, "ここで始まった %s が閉じていません", top->b->name);
     if(src_errors){ fprintf(stderr, "saxx: 誤りが %d 個あるので、何も出力しません\n", src_errors); return 1; }
     if(ofile && !(o = fopen(ofile, "w"))){ fprintf(stderr, "saxx: %s に書けません\n", ofile); return 1; }

@@ -25,6 +25,12 @@ run x86_64  clike.syn  "$D/examples/proc_x86.c.sx" 129
 run riscv64 struct.syn "$D/examples/proc_rv64.sx" 215
 run riscv64_far struct.syn "$D/examples/proc_rv64.sx" 215
 run aarch64 struct.syn "$D/examples/proc_a64.sx" 215
+# 型
+run x86_64  struct.syn "$D/examples/types_x86.sx" 107
+run x86_64  clike.syn  "$D/examples/types_x86.c.sx" 128
+run riscv64 struct.syn "$D/examples/types_rv64.sx" 49
+run riscv64_far struct.syn "$D/examples/types_rv64.sx" 49
+run aarch64 struct.syn "$D/examples/types_a64.sx" 49
 # 本体が 8KB ある FOR（riscv64.tgt の条件分岐では届かない距離）
 { printf '.global _start\n.section .text\n_start:\n\tli s1, 0\n\tfor s0 = 1 to 3\n'
   i=0; while [ $i -lt 2000 ]; do printf '\tadd s2, s2, s3\n'; i=$((i+1)); done

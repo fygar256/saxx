@@ -48,10 +48,16 @@ open  PROC !f(!Lp) {      :: enter f p
 close }                   :: end: ; leave
 .endblock
 
+.block procret proc                              /* 戻り値の型を書いた手続き */
+open  PROC !f(!Lp): !t {  :: enter f p ; returns t
+close }                   :: end: ; leave
+.endblock
+
 stmt LOCAL !Lv;           :: local v
 stmt USES !Lr;            :: save r
 stmt RETURN;              :: goto proc.end
 stmt RETURN !x;           :: result := x ; goto proc.end
 stmt CALL !f(!La);        :: call f a
 stmt CALL !f(!La) -> !x;  :: call f a ; x := result
+stmt LET !x = !y;         :: x := y            /* 型の大きさと符号に合わせた代入 */
 stmt ADDR !x = !v;        :: addr x v

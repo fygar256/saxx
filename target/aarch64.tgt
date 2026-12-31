@@ -119,3 +119,33 @@ load  r,v  :: "ldr {{r}}, {{v}}"
 store r,v  :: "str {{r}}, {{v}}"
 addr  r,#o[0:4095]     :: "add {{r}}, x29, #{{o}}"
 addr  r,#o[4096:16777215] :: "add {{r}}, x29, #({{o}}>>12), lsl #12" "add {{r}}, {{r}}, #({{o}}&4095)"
+
+// ---- 型 ----
+// 名前・バイト数・符号。ここに書いた名前が、変数・引数・戻り値の型として使える
+.type s8  1 signed
+.type u8  1 unsigned
+.type s16 2 signed
+.type u16 2 unsigned
+.type s32 4 signed
+.type u32 4 unsigned
+.type s64 8 signed
+.type u64 8 unsigned
+.type ptr 8 unsigned
+// 普通の命令が読み書きする大きさ。ldr・str はレジスタの幅（x は 8、w は 4）で決める
+.width 8 4
+.access 1 : ldrb ldrsb strb
+.access 2 : ldrh ldrsh strh
+.access 4 : ldrsw
+// {{r.1}} は .reg の ':' の後ろの 1 番目の名前（x15 なら w15）。w へ読むと上の 32 ビットは 0 になる
+var.s8.u8   #o[0:4095]  :: "[x29, #{{o}}]"       /* 直接届く範囲は、大きさで変わる */
+var.s16.u16 #o[0:8190]  :: "[x29, #{{o}}]"
+var.s32.u32 #o[0:16380] :: "[x29, #{{o}}]"
+load.s8  r,v :: "ldrsb {{r}}, {{v}}"
+load.u8  r,v :: "ldrb {{r.1}}, {{v}}"
+load.s16 r,v :: "ldrsh {{r}}, {{v}}"
+load.u16 r,v :: "ldrh {{r.1}}, {{v}}"
+load.s32 r,v :: "ldrsw {{r}}, {{v}}"
+load.u32 r,v :: "ldr {{r.1}}, {{v}}"
+store.s8.u8   r,v :: "strb {{r.1}}, {{v}}"
+store.s16.u16 r,v :: "strh {{r.1}}, {{v}}"
+store.s32.u32 r,v :: "str {{r.1}}, {{v}}"

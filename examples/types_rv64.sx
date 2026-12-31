@@ -1,0 +1,39 @@
+; types_x86.sx と同じ考え方を RISC-V で。構文ファイルは同じ struct.syn。終了コード 49
+.global _start
+.section .text
+_start:
+	call sum(200, 100) -> s1	; 300 を u8 に切って 44
+	call classify(-5) -> a0	; 1
+	add s1, s1, a0
+	call count() -> a0		; 4
+	add a0, s1, a0
+	li a7, 93
+	ecall
+
+proc sum(a: u8, b: u8): u8
+	let t0 = a			; 広げながら読む（lbu）
+	lbu t1, b			; 普通の命令は、大きさが型と合うかを確かめる
+	add t0, t0, t1
+	return t0			; 戻り値の型 u8 に切る
+endp
+
+proc classify(x: s16): s32
+	local big: u64
+	let big = 0xFFFFFFFFFFFFFFFF
+	if x < 0 && big > 100		; x は符号付き、big は符号なしで比べる
+	  return 1
+	endif
+	return 0
+endp
+
+proc count(): u32
+	local i: u8, n: u8
+	let n = 1
+	for i = 253 to 255		; u8 の最大値まで回せる
+	  lbu t0, n
+	  addi t0, t0, 1
+	  sb t0, n
+	next
+	return n
+endp
+.endsection

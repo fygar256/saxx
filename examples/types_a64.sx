@@ -1,0 +1,39 @@
+; types_x86.sx と同じ考え方を AArch64 で。構文ファイルは同じ struct.syn。終了コード 49
+.global _start
+.section .text
+_start:
+	call sum(200, 100) -> x19	; 300 を u8 に切って 44
+	call classify(-5) -> x0	; 1
+	add x19, x19, x0
+	call count() -> x0		; 4
+	add x0, x19, x0
+	mov x8, #93
+	svc #0
+
+proc sum(a: u8, b: u8): u8
+	let x9 = a			; 広げながら読む（ldrb）
+	ldrb w10, b			; 普通の命令は、大きさが型と合うかを確かめる
+	add x9, x9, x10
+	return x9			; 戻り値の型 u8 に切る
+endp
+
+proc classify(x: s16): s32
+	local big: u64
+	let big = 0xFFFFFFFFFFFFFFFF
+	if x < 0 && big > 100		; x は符号付き、big は符号なしで比べる
+	  return 1
+	endif
+	return 0
+endp
+
+proc count(): u32
+	local i: u8, n: u8
+	let n = 1
+	for i = 253 to 255		; u8 の最大値まで回せる
+	  ldrb w9, n
+	  add x9, x9, #1
+	  strb w9, n
+	next
+	return n
+endp
+.endsection

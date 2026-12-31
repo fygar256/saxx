@@ -20,6 +20,10 @@ check: saxx
 	tests/randproc.py $(AXX) rv 1 200
 	tests/randproc.py $(AXX) rvfar 1 200
 	tests/randproc.py $(AXX) a64 1 200
+	tests/randtype.py $(AXX) x86 1 200
+	tests/randtype.py $(AXX) rv 1 200
+	tests/randtype.py $(AXX) rvfar 1 200
+	tests/randtype.py $(AXX) a64 1 200
 	hla/tests/run.sh $(AXX)
 	hla/tests/errors.sh
 	AXX=$(AXX) hla/tests/randhla.py 1 200

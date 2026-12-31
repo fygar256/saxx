@@ -1,0 +1,58 @@
+; 型。変数の大きさと符号で、読み書きの命令と比較が決まる。終了コード 107
+.export _start
+.section .text
+_start:
+	call sum(200, 100) -> rbx	; 300 を u8 に切って 44
+	call classify(-5) -> rax	; 1
+	add rbx, rax
+	call count() -> rax		; 3
+	add rbx, rax
+	call bytes() -> rax		; 59
+	add rbx, rax
+	mov rdi, rbx
+	mov eax, 60
+	syscall
+
+proc sum(a: u8, b: u8): u8
+	let rax = a			; 広げながら読む（movzx）
+	let rcx = b
+	add rax, rcx
+	return rax			; 戻り値の型 u8 に切る
+endp
+
+proc classify(x: s16): s32
+	local big: u64
+	let big = 0xFFFFFFFFFFFFFFFF
+	if x < 0 && big > 100		; x は符号付き、big は符号なしで比べる
+	  return 1
+	endif
+	return 0
+endp
+
+proc count(): u32
+	local i: u8, n: u32
+	let n = 0
+	for i = 253 to 255		; u8 の最大値まで回せる
+	  inc dword n			; 普通の命令は、大きさが型と合うかを確かめる
+	next
+	return n
+endp
+
+proc bytes(): u8
+	local buf[4]: u8, last: u8
+	let last = 9
+	mov eax, 0x14100E08		; 8, 14, 16, 20
+	mov [rbp+buf.ofs], eax
+	mov rcx, 0
+	mov rdx, 0
+	while rcx < 4
+	  movzx rax, [rbp+rcx*1+buf.ofs]
+	  add rdx, rax
+	  inc rcx
+	endw
+	let rax = last			; 隣の変数は壊れていない
+	add rdx, rax
+	sub rdx, 8
+	return rdx
+endp
+.endsection

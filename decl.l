@@ -45,6 +45,10 @@ WS   [ \t\r]
 <INITIAL>".frame"             { BEGIN(ARG); return K_FRAME; }
 <INITIAL>".word"              { BEGIN(ARG); return K_WORD; }
 <INITIAL>".align"             { BEGIN(ARG); return K_ALIGN; }
+<INITIAL>".type"              { BEGIN(ARG); return K_TYPE; }
+<INITIAL>".access"            { BEGIN(ARG); return K_ACCESS; }
+<INITIAL>".width"             { BEGIN(ARG); return K_WIDTH; }
+<INITIAL>".imm"               { BEGIN(ARG); return K_IMM; }
 <INITIAL>".reg"               { BEGIN(ARG); return K_REG; }
 <INITIAL>"open"               { yylval.num = ROLE_OPEN;  b0(); BEGIN(PAT); return ROLE; }
 <INITIAL>"many"               { yylval.num = ROLE_MANY;  b0(); BEGIN(PAT); return ROLE; }

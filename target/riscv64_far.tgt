@@ -94,3 +94,29 @@ load  r,v  :: "ld {{r}}, {{v}}"
 store r,v  :: "sd {{r}}, {{v}}"
 addr  r,#o[-2048:-1]  :: "addi {{r}}, s0, {{o}}"
 addr  r,#o :: "li t6, {{o}}" "add {{r}}, s0, t6"
+
+// ---- 型 ----
+// 名前・バイト数・符号。ここに書いた名前が、変数・引数・戻り値の型として使える
+.type s8  1 signed
+.type u8  1 unsigned
+.type s16 2 signed
+.type u16 2 unsigned
+.type s32 4 signed
+.type u32 4 unsigned
+.type s64 8 signed
+.type u64 8 unsigned
+.type ptr 8 unsigned
+// 普通の命令が読み書きする大きさ
+.access 1 : lb lbu sb
+.access 2 : lh lhu sh
+.access 4 : lw lwu sw
+.access 8 : ld sd
+load.s8  r,v :: "lb {{r}}, {{v}}"
+load.u8  r,v :: "lbu {{r}}, {{v}}"
+load.s16 r,v :: "lh {{r}}, {{v}}"
+load.u16 r,v :: "lhu {{r}}, {{v}}"
+load.s32 r,v :: "lw {{r}}, {{v}}"
+load.u32 r,v :: "lwu {{r}}, {{v}}"
+store.s8.u8   r,v :: "sb {{r}}, {{v}}"
+store.s16.u16 r,v :: "sh {{r}}, {{v}}"
+store.s32.u32 r,v :: "sw {{r}}, {{v}}"

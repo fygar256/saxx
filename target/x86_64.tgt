@@ -132,3 +132,34 @@ var   #o :: "[rbp{{o}}]"
 load  r,v  :: "mov {{r}}, {{v}}"
 store r,v  :: "mov {{v}}, {{r}}"
 addr  r,#o :: "lea {{r}}, [rbp{{o}}]"
+
+// ---- 型 ----
+// 名前・バイト数・符号。ここに書いた名前が、変数・引数・戻り値の型として使える
+.type s8  1 signed
+.type u8  1 unsigned
+.type s16 2 signed
+.type u16 2 unsigned
+.type s32 4 signed
+.type u32 4 unsigned
+.type s64 8 signed
+.type u64 8 unsigned
+.type ptr 8 unsigned
+// 普通の命令が読み書きする大きさ。語が無ければ、レジスタの名前の幅（.reg に書いた順）で決める。0 は確かめない
+.width 8 4 2 1 1
+.access 1 : movzx movsx sete setne setz setnz setl setle setg setge setb setbe seta setae setc setnc sets setns seto setno
+.access 1 : byte
+.access 2 : word
+.access 4 : dword movsxd
+.access 8 : qword
+.access 0 : lea
+.imm -2147483648 2147483647  /* 命令に直接書ける数。外なら .temp に読む */
+// {{r.1}} は .reg の ':' の後ろの 1 番目の名前（r10 なら r10d）
+load.s8  r,v :: "movsx {{r}}, {{v}}"
+load.u8  r,v :: "movzx {{r}}, {{v}}"
+load.s16 r,v :: "mov {{r.2}}, {{v}}" "movsx {{r}}, {{r.2}}"
+load.u16 r,v :: "mov {{r.2}}, {{v}}" "movzx {{r}}, {{r.2}}"
+load.s32 r,v :: "movsxd {{r}}, {{v}}"
+load.u32 r,v :: "mov {{r.1}}, {{v}}"            /* 上の 32 ビットは 0 になる */
+store.s8.u8   r,v :: "mov {{v}}, {{r.3}}"
+store.s16.u16 r,v :: "mov {{v}}, {{r.2}}"
+store.s32.u32 r,v :: "mov {{v}}, {{r.1}}"

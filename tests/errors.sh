@@ -41,6 +41,29 @@ bad 2 '式の中'           'proc f(a)\nif [a+8] == 1\nendif\nendp'
 bad 2 'という変数はありません' 'proc f(a)\naddr rax = zz\nendp'
 bad 2 '合いません'       'proc f(a)\nendif\nendp'
 bad 3 '届く範囲の外' 'proc f()\nlocal b[300], c\nld t0, c\nendp' "$D/target/riscv64.tgt"
+# 型
+bad 1 "'u7' という型はありません" 'proc f(a: u7)\nendp'
+bad 1 "'u7' という型はありません" 'proc f(): u7\nendp'
+bad 2 "という型はありません" 'proc f()\nlocal a:\nendp'
+bad 2 '300 は u8 に入りません' 'proc f(a: u8)\nlet a = 300\nendp'
+bad 2 'に入りません' 'proc f(a: s8)\nif a == 200\nendif\nendp'
+bad 2 'に入りません' 'proc f(a: u8)\nfor a = 0 to 256\nnext\nendp'
+bad 3 'に入りません' 'proc f(a: u8)\nswitch a\ncase -1\nendsw\nendp'
+bad 2 '負の数' 'proc f(a: u64)\nif a > -1\nendif\nendp'
+bad 2 'に入りません' 'proc f(): u8\nreturn 256\nendp'
+bad 2 '符号の有無' 'proc f(a: u64, b: s32)\nif a < b\nendif\nendp'
+bad 2 '番地が入りません' 'proc f(a: u32)\naddr a = a\nendp'
+bad 2 '1 バイト）ですが、この命令は 8 バイト' 'proc f(a: u8)\nmov rax, a\nendp'
+bad 2 '4 バイト）ですが、この命令は 1 バイト' 'proc f(a: u32)\nmov byte a, 1\nendp'
+bad 2 '分かりません' 'proc f(a: u8)\npush a\nendp'
+bad 2 'この命令は 8 バイト' 'proc f(a: s32)\nld t0, a\nendp' "$D/target/riscv64.tgt"
+bad 2 'この命令は 4 バイト' 'proc f(a: s64)\nldr w9, a\nendp' "$D/target/aarch64.tgt"
+bad 3 'に入りません' 'proc f(a: u8)\nendp\ncall f(256)'
+bad 1 'に入りません' 'call f(-1)\nproc f(a: u8)\nendp'
+bad 1 '引数は 1 個です' 'call f()\nproc f(a: u8)\nendp'
+bad 3 '番地なので' 'proc f(a: u8)\nlocal b\ncall f(&b)\nendp'
+grep -v '^load\.u8' "$D/target/riscv64.tgt" > "$W/m.tgt"
+bad 2 "'load.u8' の規則" 'proc f(a: u8)\nreturn a\nendp' "$W/m.tgt"
 grep -v '^\.frame' "$D/target/x86_64.tgt" > "$W/n.tgt"
 bad 1 '\.frame'          'proc f()\nendp' "$W/n.tgt"
 [ $ng = 0 ] && echo "OK 誤りの検出 $n 件"; exit $ng

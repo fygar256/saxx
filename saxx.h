@@ -12,7 +12,7 @@ typedef struct StrList { char *s; struct StrList *next; } StrList;
 typedef struct LabelRef { char *tag; char *name; } LabelRef;        /* tag は NULL か "loop" など。"$" なら捕捉した綴り */
 
 enum { ACT_LABEL, ACT_GOTO, ACT_IF, ACT_UNLESS, ACT_SET, ACT_ADD, ACT_SUB,
-       ACT_ENTER, ACT_LEAVE, ACT_LOCAL, ACT_SAVE, ACT_CALL, ACT_ADDR };     /* 手続きと局所変数 */
+       ACT_ENTER, ACT_LEAVE, ACT_LOCAL, ACT_SAVE, ACT_CALL, ACT_ADDR, ACT_RETURNS };     /* 手続きと局所変数 */
 typedef struct Action {
     int kind;
     LabelRef lab;           /* LABEL GOTO IF UNLESS */
@@ -46,6 +46,7 @@ typedef struct Rule {
     int kind, op, nopnd;
     RuleOpnd o[3];
     char *lab;
+    StrList *types;         /* load.u8 のように書いた型。NULL なら型によらない */
     StrList *out;
     struct Rule *next;
 } Rule;
@@ -70,6 +71,11 @@ void set_frame(const char *dir, const char *base);
 void set_word(const char *s);
 void set_align(const char *s);
 void add_reg(StrList *full, StrList *part);
+void add_type(char *name, const char *size, const char *sign);
+void add_access(const char *size, StrList *words);
+void set_width(StrList *l);
+void set_imm(const char *lo, const char *hi);
+void rule_types(StrList *types);
 Action *named_action(char *name, StrList *args);
 void begin_block(char *name, StrList *tags);
 void end_block(void);

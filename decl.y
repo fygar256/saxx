@@ -25,12 +25,13 @@ static RuleOpnd ropnd(int kind, char *s){
 %define parse.error verbose
 %token NL SEP GOTO UNLESS A_IF ASSIGN
 %token K_COMMENT K_OP K_BLOCK K_ENDBLOCK K_PREFIX K_SCRATCH K_LABEL K_IF
+%token K_TYPE K_ACCESS K_WIDTH K_IMM
 %token K_TEMP K_ARGS K_RESULT K_FRAME K_WORD K_ALIGN K_REG K_CALL
 %token <num> ROLE K_ONE K_SET K_ARITH
 %token <str> ID NUM STR PATTERN CONDGOTO
 %type <act> actions action
 %type <lab> lref
-%type <list> ids strs
+%type <list> ids strs nums quals
 %type <str> opnd
 %type <ro> ro
 %%
@@ -54,11 +55,21 @@ directive
      | K_FRAME ID NUM               { set_frame($2, $3); }
      | K_WORD NUM                   { set_word($2); }
      | K_ALIGN NUM                  { set_align($2); }
+     | K_TYPE ID NUM ID             { add_type($2, $3, $4); }
+     | K_ACCESS NUM ':' ids         { add_access($2, $4); }
+     | K_WIDTH nums                 { set_width($2); }
+     | K_IMM NUM NUM                { set_imm($2, $3); }
      | K_REG ids                    { add_reg($2, NULL); }
      | K_REG ids ':' ids            { add_reg($2, $4); }
      ;
 ids  : %empty                       { $$ = NULL; }
      | ids ID                       { $$ = str_append($1, $2); }
+     ;
+nums : %empty                       { $$ = NULL; }
+     | nums NUM                     { $$ = str_append($1, $2); }
+     ;
+quals: %empty                       { $$ = NULL; }                     /* load.s8.u8 のような型の並び */
+     | quals '.' ID                 { $$ = str_append($1, $3); }
      ;
 actions
      : %empty                       { $$ = NULL; }
@@ -83,10 +94,11 @@ opnd : ID | NUM ;
 rule : K_LABEL ID SEP strs          { add_rule(RU_LABEL, NULL, 0, NULL, $2, $4); }
      | GOTO ID SEP strs             { add_rule(RU_GOTO, NULL, 0, NULL, $2, $4); }
      | K_CALL ID SEP strs           { add_rule(RU_CALL, NULL, 0, NULL, $2, $4); }
-     | K_ONE ro SEP strs            { RuleOpnd o[1]; o[0] = $2; add_rule($1, NULL, 1, o, NULL, $4); }
+     | K_ONE quals ro SEP strs      { RuleOpnd o[1]; o[0] = $3; add_rule($1, NULL, 1, o, NULL, $5); rule_types($2); }
      | K_IF ID ro ',' ro GOTO ID SEP strs
                                     { RuleOpnd o[2]; o[0] = $3; o[1] = $5; add_rule(RU_IF, $2, 2, o, $7, $9); }
-     | K_SET ro ',' ro SEP strs     { RuleOpnd o[2]; o[0] = $2; o[1] = $4; add_rule($1, NULL, 2, o, NULL, $6); }
+     | K_SET quals ro ',' ro SEP strs
+                                    { RuleOpnd o[2]; o[0] = $3; o[1] = $5; add_rule($1, NULL, 2, o, NULL, $7); rule_types($2); }
      | K_ARITH ro ',' ro ',' ro SEP strs
                                     { RuleOpnd o[3]; o[0] = $2; o[1] = $4; o[2] = $6; add_rule($1, NULL, 3, o, NULL, $8); }
      ;

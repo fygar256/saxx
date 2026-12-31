@@ -1,0 +1,19 @@
+// C 風の構文で型。s8 の 127 に 1 を足すと -128。終了コード 128
+.export _start
+.section .text
+_start:
+	call wrap(127) -> rdi;
+	neg rdi
+	mov eax, 60
+	syscall
+
+proc wrap(x: s8): s8 {
+	local i: u8;
+	for (i = 0; i < 1; i += 1) {
+	  let rax = x;
+	  inc rax
+	  let x = rax;
+	}
+	return x;
+}
+.endsection
