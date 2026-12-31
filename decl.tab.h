@@ -73,23 +73,24 @@ extern int yydebug;
     K_WIDTH = 274,                 /* K_WIDTH  */
     K_IMM = 275,                   /* K_IMM  */
     K_TEMP = 276,                  /* K_TEMP  */
-    K_ARGS = 277,                  /* K_ARGS  */
-    K_STACKARGS = 278,             /* K_STACKARGS  */
-    K_RESULT = 279,                /* K_RESULT  */
-    K_FRAME = 280,                 /* K_FRAME  */
-    K_WORD = 281,                  /* K_WORD  */
-    K_ALIGN = 282,                 /* K_ALIGN  */
-    K_REG = 283,                   /* K_REG  */
-    K_CALL = 284,                  /* K_CALL  */
-    ROLE = 285,                    /* ROLE  */
-    K_ONE = 286,                   /* K_ONE  */
-    K_SET = 287,                   /* K_SET  */
-    K_ARITH = 288,                 /* K_ARITH  */
-    ID = 289,                      /* ID  */
-    NUM = 290,                     /* NUM  */
-    STR = 291,                     /* STR  */
-    PATTERN = 292,                 /* PATTERN  */
-    CONDGOTO = 293                 /* CONDGOTO  */
+    K_SAVED = 277,                 /* K_SAVED  */
+    K_ARGS = 278,                  /* K_ARGS  */
+    K_STACKARGS = 279,             /* K_STACKARGS  */
+    K_RESULT = 280,                /* K_RESULT  */
+    K_FRAME = 281,                 /* K_FRAME  */
+    K_WORD = 282,                  /* K_WORD  */
+    K_ALIGN = 283,                 /* K_ALIGN  */
+    K_REG = 284,                   /* K_REG  */
+    K_CALL = 285,                  /* K_CALL  */
+    ROLE = 286,                    /* ROLE  */
+    K_ONE = 287,                   /* K_ONE  */
+    K_SET = 288,                   /* K_SET  */
+    K_ARITH = 289,                 /* K_ARITH  */
+    ID = 290,                      /* ID  */
+    NUM = 291,                     /* NUM  */
+    STR = 292,                     /* STR  */
+    PATTERN = 293,                 /* PATTERN  */
+    CONDGOTO = 294                 /* CONDGOTO  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -101,7 +102,7 @@ union YYSTYPE
 #line 24 "decl.y"
  char *str; int num; Action *act; LabelRef lab; StrList *list; RuleOpnd ro; 
 
-#line 105 "decl.tab.h"
+#line 106 "decl.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

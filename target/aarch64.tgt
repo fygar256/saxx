@@ -107,6 +107,7 @@ sub x,y,#z :: "movz x16, #(({{z}})&0xffff)" "movk x16, #((({{z}})>>16)&0xffff), 
 .stackargs 16 8 sp frame /* 9 個目からの引数。x29 からフレームの大きさ＋16 の位置にあるので、入口で変数に写す */
 .result x0
 .temp x15 x17            /* 変数を読むための作業用レジスタ */
+.saved x19 x20 x21 x22 x23 x24 x25 x26 x27 x28  /* 呼ばれた側が保存するレジスタ。USES なしで使うと警告する。x29 と x30 は enter と leave が戻す */
 .frame up 16             /* x29 = sp。+0 に x29、+8 に x30 を置き、その上に変数が並ぶ（ldr の届く範囲が広い） */
 .align 16
 

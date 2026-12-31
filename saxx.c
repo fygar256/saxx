@@ -66,6 +66,12 @@ static void src_error(int line, const char *fmt, ...){
     va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
     fputc('\n', stderr); src_errors++;
 }
+static void src_warning(int line, const char *fmt, ...){   /* 出力は止めない */
+    va_list ap;
+    fprintf(stderr, "%s:%d: warning: ", src_file, line);
+    va_start(ap, fmt); vfprintf(stderr, fmt, ap); va_end(ap);
+    fputc('\n', stderr);
+}
 static int isword(int c){ return isalnum(c & 0xff) || (c & 0xff) == '_'; }
 static int ci_eq(const char *a, const char *b){
     for(; *a && *b; a++, b++) if(tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
@@ -110,6 +116,7 @@ static StrList *scratch;
 typedef struct Reg { StrList *full, *part; struct Reg *next; } Reg;   /* 同じレジスタの名前の組。part は幅の狭い名前 */
 static Reg *regs;
 static StrList *temps, *args; static char *result;
+static StrList *saved; static int saved_line;         /* .saved: 呼ばれた側が保存するレジスタ */
 static struct { long long base, step; char *sp; int frame; } stk;   /* .stackargs。step が 0 なら宣言なし */
 static int frame_dir; static long long frame_base, word_size = 8, frame_align = 16;   /* frame_dir: -1 下へ、1 上へ、0 宣言なし */
 typedef struct Type { char *name; int size, uns; long long lo, hi; struct Type *next; } Type;   /* .type の宣言 */
@@ -137,6 +144,7 @@ void set_comment(char *s){ comments[reading_target] = s; }
 void set_prefix(char *s){ prefix = s; }
 void set_scratch(StrList *l){ scratch = l; }
 void set_temp(StrList *l){ temps = l; }
+void set_saved(StrList *l){ saved = l; saved_line = decl_line - 1; }   /* 行末まで読んでから呼ばれる */
 void set_args(StrList *l){ args = l; }
 void set_result(char *s){ result = s; }
 static long long size_num(const char *s, long long min){
@@ -471,7 +479,7 @@ typedef struct Sig { char *name; Param *params; const Type *ret; int typed, n; s
 typedef struct Call { char *name; StrList *args; int line, n; struct Call *next; } Call;
 static Sig *sigs; static Call *calls;
 typedef struct Save { char *reg; Local *slot; struct Save *next; } Save;
-static struct { char *name; int line; long long used; Local *vars; Save *saves; Incoming *incoming; int enter; char *indent; Sig *sig; } proc;
+static struct { char *name; int line; long long used; Local *vars; Save *saves; Incoming *incoming; StrList *warned; int enter; char *indent; Sig *sig; } proc;
 
 static const StrList *in_list(const StrList *l, const char *s, int n){
     for(; l; l = l->next) if((int)strlen(l->s) == n && !strncasecmp(l->s, s, (size_t)n)) return l;
@@ -1129,6 +1137,44 @@ static int statement(const char *s){                  /* 構造化構文とし�
     return 0;
 }
 
+/* ================= .saved の検査 ================= */
+static int check_saved_decl(void){                    /* .reg が後ろにあってもよいように、読み終えてから確かめる */
+    const StrList *p, *q, *l[3]; int i;
+    static const char *nm[] = { ".args", ".temp", ".scratch" };
+    l[0] = args; l[1] = temps; l[2] = scratch;
+    for(p = saved; p; p = p->next){
+        if(!reg_of(p->s, NULL)){ decl_error(saved_line, ".saved の '%s' は .reg で宣言されていません", p->s); continue; }
+        if(result && same_reg(p->s, result)) decl_error(saved_line, ".saved の '%s' は .result のレジスタです", p->s);
+        for(i = 0; i < 3; i++) for(q = l[i]; q; q = q->next)
+            if(same_reg(p->s, q->s)) decl_error(saved_line, ".saved の '%s' は %s のレジスタです", p->s, nm[i]);
+    }
+    return decl_errors;
+}
+/* 手続きの中の 1 行に .saved のレジスタがあり、USES に書いていなければ警告する。
+ * 命令が読むか書くかは本体には分からないので、名前が出たら使ったとみなす。1 つの手続きで、レジスタごとに 1 回だけ */
+static void check_saved(const char *s){
+    int i = 0, n, q, k;
+    if(!proc.name || !saved) return;
+    while(s[i]){
+        const StrList *p; const Save *v; char *w;
+        if(s[i] == '"'){ for(i++; s[i] && s[i] != '"'; i++) if(s[i] == '\\' && s[i+1]) i++;
+                         if(s[i]) i++;
+                         continue; }
+        if((q = quoted(s, i))){ i += q; continue; }
+        if(!(n = word_len(s + i))){ i++; continue; }
+        w = xsub(s, i, i + n);
+        for(k = i; k && isspace((unsigned char)s[k-1]); k--) ;
+        i += n;
+        if(k && s[k-1] == ':' && find_type(w)) continue;   /* a: s8 の s8 は型。RISC-V には同じ綴りのレジスタがある */
+        for(p = saved; p && !same_reg(w, p->s); p = p->next) ;
+        if(!p || in_list(proc.warned, p->s, (int)strlen(p->s))) continue;
+        for(v = proc.saves; v && !same_reg(v->reg, p->s); v = v->next) ;
+        if(v) continue;
+        proc.warned = str_append(proc.warned, p->s);
+        src_warning(src_line, "手続き '%s' は '%s' を使いますが、呼び出し元のために保存していません（USES に書くと、終わりで元に戻します）", proc.name, p->s);
+    }
+}
+
 /* ================= ソース ================= */
 static int comment_pos(const char *s){
     int i, q = 0; size_t n = strlen(comments[0]);
@@ -1161,6 +1207,7 @@ static void source_line(char *s, int listing){
                 if(statement(body + j + 1 + (int)strspn(body + j + 1, " \t"))) done = 1; else nout--;
             }
         }
+        check_saved(body);
         if(done){
             if(listing || cm){
                 char *t = listing ? xfmt("%s%s %d: %s%s%s", indent, comments[1], src_line, body, cm ? "  " : "", cm ? cm : "")
@@ -1192,6 +1239,7 @@ int main(int argc, char **argv){
     { const Type *t; for(t = types; t; t = t->next) if(t->size > word_size){
         fprintf(stderr, "%s: error: 型 '%s' が 1 語（%lld バイト）より大きいです\n", files[1], t->name, word_size); return 1; } }
 
+    if(check_saved_decl()) return 1;
     src_file = files[2];
     if(!(f = fopen(src_file, "r"))){ fprintf(stderr, "saxx: %s を開けません\n", src_file); return 1; }
     while(getline(&line, &cap, f) >= 0){ src_line++; source_line(line, listing); }

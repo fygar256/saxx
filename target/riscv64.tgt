@@ -80,6 +80,7 @@ sub x,y,#z :: "li t6, {{z}}" "sub {{x}}, {{y}}, t6"
 .stackargs 0 8 sp        /* 9 個目からの引数。s0（入ったときの sp）の位置から 8 バイトおき */
 .result a0
 .temp t4 t5              /* 変数を読むための作業用レジスタ */
+.saved s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11  /* 呼ばれた側が保存するレジスタ。USES なしで使うと警告する。s0 は enter と leave が戻す */
 .frame down 16           /* s0 は入ったときの sp。-8 に ra、-16 に s0 を置き、その下に変数が並ぶ */
 .align 16
 

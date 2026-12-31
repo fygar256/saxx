@@ -66,6 +66,7 @@ void set_comment(char *s);
 void set_prefix(char *s);
 void set_scratch(StrList *l);
 void set_temp(StrList *l);
+void set_saved(StrList *l);
 void set_args(StrList *l);
 void set_stackargs(const char *base, const char *step, char *sp, const char *mode);
 void set_result(char *s);

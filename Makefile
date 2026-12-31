@@ -16,6 +16,7 @@ check: saxx
 	tests/randcond.py $(AXX) rvfar 1 200
 	tests/randcond.py $(AXX) a64 1 200
 	tests/errors.sh
+	tests/saved.sh
 	tests/randproc.py $(AXX) x86 1 200
 	tests/randproc.py $(AXX) rv 1 200
 	tests/randproc.py $(AXX) rvfar 1 200

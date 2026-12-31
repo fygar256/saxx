@@ -40,6 +40,7 @@ WS   [ \t\r]
 <INITIAL>".prefix"            { BEGIN(ARG); return K_PREFIX; }
 <INITIAL>".scratch"           { BEGIN(ARG); return K_SCRATCH; }
 <INITIAL>".temp"              { BEGIN(ARG); return K_TEMP; }
+<INITIAL>".saved"             { BEGIN(ARG); return K_SAVED; }
 <INITIAL>".args"              { BEGIN(ARG); return K_ARGS; }
 <INITIAL>".stackargs"         { BEGIN(ARG); return K_STACKARGS; }
 <INITIAL>".result"            { BEGIN(ARG); return K_RESULT; }
