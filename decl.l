@@ -39,13 +39,27 @@ WS   [ \t\r]
 <INITIAL>".endblock"          { BEGIN(ARG); return K_ENDBLOCK; }
 <INITIAL>".prefix"            { BEGIN(ARG); return K_PREFIX; }
 <INITIAL>".scratch"           { BEGIN(ARG); return K_SCRATCH; }
+<INITIAL>".temp"              { BEGIN(ARG); return K_TEMP; }
+<INITIAL>".args"              { BEGIN(ARG); return K_ARGS; }
+<INITIAL>".result"            { BEGIN(ARG); return K_RESULT; }
+<INITIAL>".frame"             { BEGIN(ARG); return K_FRAME; }
+<INITIAL>".word"              { BEGIN(ARG); return K_WORD; }
+<INITIAL>".align"             { BEGIN(ARG); return K_ALIGN; }
+<INITIAL>".reg"               { BEGIN(ARG); return K_REG; }
 <INITIAL>"open"               { yylval.num = ROLE_OPEN;  b0(); BEGIN(PAT); return ROLE; }
 <INITIAL>"many"               { yylval.num = ROLE_MANY;  b0(); BEGIN(PAT); return ROLE; }
 <INITIAL>"opt"                { yylval.num = ROLE_OPT;   b0(); BEGIN(PAT); return ROLE; }
 <INITIAL>"close"              { yylval.num = ROLE_CLOSE; b0(); BEGIN(PAT); return ROLE; }
 <INITIAL>"stmt"               { yylval.num = ROLE_STMT;  b0(); BEGIN(PAT); return ROLE; }
-<INITIAL>"label"              return K_LABEL;
-<INITIAL>"goto"               return GOTO;
+<INITIAL>"label"              { BEGIN(ARG); return K_LABEL; }
+<INITIAL>"goto"               { BEGIN(ARG); return GOTO; }
+<INITIAL>"call"               { BEGIN(ARG); return K_CALL; }
+<INITIAL>"enter"              { yylval.num = RU_ENTER; BEGIN(ARG); return K_ONE; }
+<INITIAL>"leave"              { yylval.num = RU_LEAVE; BEGIN(ARG); return K_ONE; }
+<INITIAL>"var"                { yylval.num = RU_VAR;   BEGIN(ARG); return K_ONE; }
+<INITIAL>"load"               { yylval.num = RU_LOAD;  BEGIN(ARG); return K_SET; }
+<INITIAL>"store"              { yylval.num = RU_STORE; BEGIN(ARG); return K_SET; }
+<INITIAL>"addr"               { yylval.num = RU_ADDR;  BEGIN(ARG); return K_SET; }
 <INITIAL>"if"                 { BEGIN(ARG); return K_IF; }
 <INITIAL>"set"                { yylval.num = RU_SET; BEGIN(ARG); return K_SET; }
 <INITIAL>"add"                { yylval.num = RU_ADD; BEGIN(ARG); return K_ARITH; }

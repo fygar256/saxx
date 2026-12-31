@@ -68,14 +68,23 @@ extern int yydebug;
     K_SCRATCH = 269,               /* K_SCRATCH  */
     K_LABEL = 270,                 /* K_LABEL  */
     K_IF = 271,                    /* K_IF  */
-    ROLE = 272,                    /* ROLE  */
-    K_SET = 273,                   /* K_SET  */
-    K_ARITH = 274,                 /* K_ARITH  */
-    ID = 275,                      /* ID  */
-    NUM = 276,                     /* NUM  */
-    STR = 277,                     /* STR  */
-    PATTERN = 278,                 /* PATTERN  */
-    CONDGOTO = 279                 /* CONDGOTO  */
+    K_TEMP = 272,                  /* K_TEMP  */
+    K_ARGS = 273,                  /* K_ARGS  */
+    K_RESULT = 274,                /* K_RESULT  */
+    K_FRAME = 275,                 /* K_FRAME  */
+    K_WORD = 276,                  /* K_WORD  */
+    K_ALIGN = 277,                 /* K_ALIGN  */
+    K_REG = 278,                   /* K_REG  */
+    K_CALL = 279,                  /* K_CALL  */
+    ROLE = 280,                    /* ROLE  */
+    K_ONE = 281,                   /* K_ONE  */
+    K_SET = 282,                   /* K_SET  */
+    K_ARITH = 283,                 /* K_ARITH  */
+    ID = 284,                      /* ID  */
+    NUM = 285,                     /* NUM  */
+    STR = 286,                     /* STR  */
+    PATTERN = 287,                 /* PATTERN  */
+    CONDGOTO = 288                 /* CONDGOTO  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -84,10 +93,10 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 22 "decl.y"
+#line 24 "decl.y"
  char *str; int num; Action *act; LabelRef lab; StrList *list; RuleOpnd ro; 
 
-#line 91 "decl.tab.h"
+#line 100 "decl.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
